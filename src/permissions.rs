@@ -1,0 +1,138 @@
+//! Grants are supplied by the invoking host. Scripts and structured argument
+//! objects never get access to a grant constructor or an ambient directory.
+use crate::{Failure, Result};
+use cap_fs_ext::DirExt;
+use cap_std::{ambient_authority, fs::Dir};
+use std::path::{Component, Path, PathBuf};
+
+struct Root {
+    path: PathBuf,
+    dir: Dir,
+}
+
+/// Directory handles pin the selected roots for the lifetime of an invocation.
+pub struct Context {
+    pub(crate) cwd: PathBuf,
+    reads: Vec<Root>,
+    writes: Vec<Root>,
+    pub(crate) variables: Vec<String>,
+    pub(crate) programs: Vec<PathBuf>,
+}
+
+pub(crate) enum Access {
+    Read,
+    Write,
+}
+
+impl Context {
+    pub fn new() -> Result<Self> {
+        let cwd = std::env::current_dir()
+            .map_err(|_| Failure::new("FS_IO", "Cannot determine working directory"))?;
+        Ok(Self {
+            cwd,
+            reads: vec![],
+            writes: vec![],
+            variables: vec![],
+            programs: vec![],
+        })
+    }
+
+    /// Parse one trusted host grant. Repeating a flag accumulates authority
+    /// for this invocation only. File operations never consult the environment.
+    pub fn grant(&mut self, flag: &str, value: &str) -> Result<()> {
+        if value.is_empty() {
+            return Err(Failure::invalid("Empty grant"));
+        }
+        match flag {
+            "--allow-env" if !value.contains('=') => self.variables.push(value.to_owned()),
+            "--allow-exec" => {
+                let path = self.cwd.join(value);
+                if !path.is_file() {
+                    return Err(Failure::invalid("Expected an executable file").at(value));
+                }
+                self.programs.push(path);
+            }
+            "--allow-read" | "--allow-write" => {
+                let path = self.cwd.join(value);
+                let dir = Dir::open_ambient_dir(&path, ambient_authority()).map_err(|_| {
+                    Failure::invalid("Expected an accessible directory root").at(value)
+                })?;
+                let roots = if flag == "--allow-read" {
+                    &mut self.reads
+                } else {
+                    &mut self.writes
+                };
+                roots.push(Root { path, dir });
+            }
+            _ => return Err(Failure::invalid("Unknown grant or invalid name")),
+        }
+        Ok(())
+    }
+
+    /// Select a root by component prefix *before* probing the filesystem.
+    /// Existing and missing names outside the grants yield identical errors.
+    pub(crate) fn locate(&self, raw: &str, access: Access) -> Result<(&Dir, PathBuf)> {
+        if raw.is_empty() || raw.contains('\0') {
+            return Err(Failure::invalid("Invalid path").at(raw));
+        }
+        let absolute = self.cwd.join(raw);
+        let roots = match access {
+            Access::Read => &self.reads,
+            Access::Write => &self.writes,
+        };
+        let root = roots
+            .iter()
+            .filter(|r| absolute.starts_with(&r.path))
+            .max_by_key(|r| r.path.components().count())
+            .ok_or_else(|| Failure::denied().at(raw))?;
+        let relative = absolute.strip_prefix(&root.path).unwrap();
+        if relative
+            .components()
+            .any(|c| !matches!(c, Component::Normal(_)))
+        {
+            return Err(Failure::denied().at(raw));
+        }
+        Ok((&root.dir, relative.to_owned()))
+    }
+}
+
+/// Descend one component at a time. Never use an approved string to reopen
+/// an ambient path. Reject even in-root links to keep the policy predictable.
+pub(crate) fn descend(root: &Dir, path: &Path, create: bool) -> Result<Dir> {
+    let mut dir = root.try_clone().map_err(io_error)?;
+    for segment in path.iter() {
+        if create
+            && let Err(e) = dir.create_dir(segment)
+            && e.kind() != std::io::ErrorKind::AlreadyExists
+        {
+            return Err(io_error(e));
+        }
+        if is_link(&dir.symlink_metadata(segment).map_err(io_error)?) {
+            return Err(Failure::denied());
+        }
+        dir = dir.open_dir_nofollow(segment).map_err(io_error)?;
+    }
+    Ok(dir)
+}
+
+pub(crate) fn io_error(e: std::io::Error) -> Failure {
+    use std::io::ErrorKind::*;
+    match e.kind() {
+        NotFound => Failure::new("FS_NOT_FOUND", "File does not exist"),
+        PermissionDenied => Failure::denied(),
+        AlreadyExists => Failure::new("FS_EXISTS", "Destination exists"),
+        _ => Failure::new("FS_IO", "Filesystem operation failed"),
+    }
+}
+
+/// Windows junctions are reparse points but are not always reported as symlinks.
+pub(crate) fn is_link(meta: &cap_std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        cap_fs_ext::OsMetadataExt::file_attributes(meta) & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        meta.is_symlink()
+    }
+}

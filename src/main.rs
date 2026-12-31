@@ -1,51 +1,194 @@
-use mlua::{Lua, LuaOptions, StdLib, chunk::ChunkMode};
-use std::{env, fs, path::Path, process::ExitCode};
+//! CLI and single-request JSON adapters. Never interpret flags from a payload.
+use roverlang::{Context, Failure, Operation, Result, registry, runtime};
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{self, Read, Write},
+    process::ExitCode,
+};
 
 const HELP: &str = "Roverlang — portable automation with embedded Lua
 
-Usage:
-  roverlang run <script.lua>    Execute trusted Lua source
-  roverlang check <script.lua>  Compile without executing
-  roverlang --version           Print the version
-  roverlang --help              Show this help";
+Usage: roverlang [grants] <command>
+  run <file> | check <file> [--json] | eval <source>
+  guide | api [module|operation] [--json]
+  <module> <operation> [arguments...]
+  call <module.operation> --json <object or ->
+  --help | --version
 
-fn execute(path: &Path, run: bool) -> mlua::Result<()> {
-    let source = fs::read(path)?;
-    // Start with just the computation libraries. Host I/O will go through the registry.
-    let libs = StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::UTF8 | StdLib::COROUTINE;
-    let lua = Lua::new_with(libs, LuaOptions::default())?;
-    for name in ["dofile", "loadfile", "load"] {
-        lua.globals().set(name, mlua::Value::Nil)?;
+Grants (repeatable): --allow-read=DIR --allow-write=DIR --allow-env=NAME --allow-exec=FILE
+Use trusted scripts only. Check validates syntax without executing.";
+
+fn usage() -> Failure {
+    Failure::new("USAGE", HELP).in_op("cli")
+}
+
+fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()> {
+    let selected: Vec<_> = ops
+        .iter()
+        .filter(|op| filter.is_none_or(|f| op.name == f || op.name.split('.').next() == Some(f)))
+        .collect();
+    if selected.is_empty() {
+        return Err(Failure::new("UNKNOWN_OPERATION", "Unknown module or operation").in_op("api"));
     }
-    let script = lua
-        .load(source)
-        .set_name(format!("@{}", path.display()))
-        .set_mode(ChunkMode::Text)
-        .into_function()?;
-    if run {
-        script.call::<()>(())?;
+    if machine {
+        if filter.is_some_and(|f| f.contains('.')) {
+            println!("{}", json!(selected[0]));
+        } else {
+            println!("{}", json!(selected));
+        }
+    } else {
+        for op in selected {
+            println!(
+                "{}({})  {}  {:?}",
+                op.name,
+                op.parameters.join(", "),
+                op.description,
+                op.permissions
+            );
+            if filter.is_some() {
+                println!("  roverlang call {} --json '{}'", op.name, op.example);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str) -> Result<Value> {
+    let op = ops
+        .iter()
+        .find(|op| op.name == name)
+        .ok_or_else(|| Failure::new("UNKNOWN_OPERATION", "Unknown operation").in_op(name))?;
+    let mut buf = String::new();
+    let input = if input == "-" {
+        io::stdin()
+            .take(16 * 1024 * 1024 + 1)
+            .read_to_string(&mut buf)
+            .map_err(|_| Failure::invalid("Expected UTF-8 input").in_op(name))?;
+        if buf.len() > 16 * 1024 * 1024 {
+            return Err(Failure::new("LIMIT_EXCEEDED", "Input exceeds 16 MiB").in_op(name));
+        }
+        &buf
+    } else {
+        input
+    };
+    let args = roverlang::parse_json(input).map_err(|e| e.in_op(name))?;
+    op.invoke(ctx, args)
+}
+
+fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
+    let ops = registry();
+    match args {
+        [flag] if flag == "--version" || flag == "-V" => {
+            println!("roverlang {}", env!("CARGO_PKG_VERSION"))
+        }
+        [flag] if flag == "--help" || flag == "-h" => println!("{HELP}"),
+        [action, source] if matches!(action.as_str(), "run" | "check" | "eval") => {
+            let (bytes, name) = if action == "eval" {
+                (source.as_bytes().to_vec(), "eval")
+            } else {
+                (
+                    fs::read(source).map_err(|_| {
+                        Failure::new("SCRIPT_IO", "Cannot read script")
+                            .at(source)
+                            .in_op(action)
+                    })?,
+                    source.as_str(),
+                )
+            };
+            runtime::execute(ctx, ops, bytes, name, action != "check")?;
+        }
+        [action] if action == "guide" => {
+            println!(
+                "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans.\nLua uses json.null and json.array() for null and empty arrays."
+            );
+            inspect(&ops, None, false)?;
+        }
+        [action, rest @ ..] if action == "api" => {
+            let json = rest.last().is_some_and(|s| s == "--json");
+            let filters = &rest[..rest.len() - usize::from(json)];
+            if filters.len() > 1 {
+                return Err(usage());
+            }
+            inspect(&ops, filters.first().map(String::as_str), json)?;
+        }
+        [module, method, rest @ ..] => {
+            let name = format!("{module}.{method}");
+            let op = ops.iter().find(|op| op.name == name).ok_or_else(usage)?;
+            // Literal strings must survive shell quoting unchanged. Container
+            // and scalar arguments of other types use JSON syntax.
+            let mut values = vec![];
+            for (i, s) in rest.iter().enumerate() {
+                let key = op.parameters.get(i).ok_or_else(usage)?;
+                let schema = &op.input_schema["properties"][*key];
+                values.push(if schema["type"] == "string" {
+                    Value::String(s.clone())
+                } else {
+                    roverlang::parse_json(s).map_err(|_| {
+                        Failure::invalid(format!("Expected JSON for {key}")).in_op(op.name)
+                    })?
+                });
+            }
+            match op.invoke(&ctx, op.positional(values)?)? {
+                Value::String(s) => io::stdout()
+                    .write_all(s.as_bytes())
+                    .map_err(|_| Failure::new("OUTPUT_IO", "Cannot write result").in_op(op.name))?,
+                other => println!("{other}"),
+            }
+        }
+        _ => return Err(usage()),
     }
     Ok(())
 }
 
 fn main() -> ExitCode {
-    let args: Vec<_> = env::args_os().skip(1).collect();
-    match args.as_slice() {
-        [flag] if flag == "--version" || flag == "-V" => {
-            println!("roverlang {}", env!("CARGO_PKG_VERSION"));
+    let args = env::args_os()
+        .skip(1)
+        .map(|s| s.into_string())
+        .collect::<std::result::Result<Vec<_>, _>>();
+    let Ok(args) = args else {
+        eprintln!("Expected UTF-8 arguments");
+        return ExitCode::from(2);
+    };
+    let n = args
+        .iter()
+        .take_while(|s| s.starts_with("--allow-"))
+        .count();
+    let (flags, command) = args.split_at(n);
+    let ctx = Context::new().and_then(|mut ctx| {
+        for flag in flags {
+            let (key, value) = flag.split_once('=').ok_or_else(usage)?;
+            ctx.grant(key, value).map_err(|e| e.in_op("cli"))?;
         }
-        [flag] if flag == "--help" || flag == "-h" => println!("{HELP}"),
-        [action, file] if action == "run" || action == "check" => {
-            let path = Path::new(file);
-            if let Err(error) = execute(path, action == "run") {
-                eprintln!("{}: {error}", path.display());
-                return ExitCode::FAILURE;
+        Ok(ctx)
+    });
+    // Machine transports must never print progress alongside their JSON.
+    let machine = command.first().is_some_and(|c| c == "call")
+        || matches!(command, [action,_,flag] if action=="check" && flag=="--json");
+    let json_error = machine
+        || (command.first().is_some_and(|c| c == "api")
+            && command.last().is_some_and(|f| f == "--json"));
+    let result = if machine {
+        ctx.and_then(|ctx| match command {
+            [action, _, _] if action == "check" => {
+                dispatch(ctx, &command[..2]).map(|_| json!({"valid":true}))
             }
-        }
-        _ => {
-            eprintln!("{HELP}");
-            return ExitCode::from(2);
+            [_, name, flag, input] if flag == "--json" => call(&ctx, &registry(), name, input),
+            _ => Err(usage()),
+        })
+        .map(|value| println!("{}", json!({"success":true,"result":value})))
+    } else {
+        ctx.and_then(|c| dispatch(c, command))
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            if json_error {
+                println!("{}", json!({"success":false,"error":e}));
+            } else {
+                eprintln!("{e}");
+            }
+            ExitCode::from(if e.code == "USAGE" { 2 } else { 1 })
         }
     }
-    ExitCode::SUCCESS
 }

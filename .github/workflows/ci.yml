@@ -27,3 +27,5 @@ jobs:
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: cargo run --locked --release -- run examples/hello.lua
+      - name: Verify the standalone executable and report platform metrics
+        run: python3 scripts/standalone.py

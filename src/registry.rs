@@ -1,0 +1,104 @@
+//! Descriptors drive discovery, argument order and invocation in every adapter.
+use crate::{Context, Failure, Result, stdlib};
+use schemars::JsonSchema;
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
+type Handler = dyn Fn(&Context, Value) -> Result<Value>;
+
+#[derive(Serialize)]
+pub struct Operation {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub parameters: &'static [&'static str],
+    pub permissions: &'static [&'static str],
+    pub effects: &'static str,
+    pub errors: Vec<&'static str>,
+    pub example: Value,
+    pub input_schema: Value,
+    pub output_schema: Value,
+    #[serde(skip)]
+    handler: Box<Handler>,
+}
+
+/// The argument type drives both schema generation and decoding. Keep positional
+/// order explicit because JSON object property order carries no meaning.
+pub(crate) fn define<
+    A: DeserializeOwned + JsonSchema + 'static,
+    R: Serialize + JsonSchema + 'static,
+>(
+    name: &'static str,
+    description: &'static str,
+    parameters: &'static [&'static str],
+    policy: (&'static [&'static str], &'static str),
+    errors: &'static [&'static str],
+    example: Value,
+    run: fn(&Context, A) -> Result<R>,
+) -> Operation {
+    let (permissions, effects) = policy;
+    let mut codes = vec!["INVALID_ARGUMENT"];
+    if !permissions.is_empty() {
+        codes.push("PERMISSION_DENIED");
+    }
+    codes.extend_from_slice(errors);
+    Operation {
+        name,
+        description,
+        parameters,
+        permissions,
+        effects,
+        errors: codes,
+        example,
+        input_schema: json!(schemars::schema_for!(A)),
+        output_schema: json!(schemars::schema_for!(R)),
+        handler: Box::new(move |ctx, input| {
+            // Serde also accepts positional arrays for some structs. Only
+            // named objects are legal once an adapter reaches this boundary.
+            if !input.is_object() {
+                return Err(Failure::invalid("Expected an argument object"));
+            }
+            let args =
+                serde_json::from_value(input).map_err(|e| Failure::invalid(e.to_string()))?;
+            let result = run(ctx, args)?;
+            serde_json::to_value(result)
+                .map_err(|_| Failure::new("INTERNAL", "Result encoding failed"))
+        }),
+    }
+}
+
+impl Operation {
+    /// The common dispatch boundary associates even validation failures
+    /// with the operation selected by the caller.
+    pub fn invoke(&self, ctx: &Context, args: Value) -> Result<Value> {
+        (self.handler)(ctx, args).map_err(|e| e.in_op(self.name))
+    }
+
+    /// The CLI and Lua bind the same sequence of positional values to names.
+    pub fn positional(&self, values: Vec<Value>) -> Result<Value> {
+        if values.len() > self.parameters.len() {
+            return Err(Failure::invalid("Too many arguments").in_op(self.name));
+        }
+        Ok(Value::Object(
+            self.parameters
+                .iter()
+                .zip(values)
+                .map(|(key, v)| (key.to_string(), v))
+                .collect(),
+        ))
+    }
+}
+
+pub fn registry() -> Vec<Operation> {
+    let ops = stdlib::operations();
+    // A duplicate would shadow one binding in Lua while the CLI chose the
+    // other. Reject inconsistent built-ins before installing any of them.
+    let mut names = BTreeSet::new();
+    for op in &ops {
+        assert!(names.insert(op.name) && !op.effects.is_empty());
+        let keys = &op.input_schema["properties"];
+        assert_eq!(keys.as_object().map_or(0, |p| p.len()), op.parameters.len());
+        assert!(op.parameters.iter().all(|key| keys.get(*key).is_some()));
+    }
+    ops
+}

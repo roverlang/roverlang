@@ -60,3 +60,35 @@ fn bad_usage_is_distinct_from_script_failure() {
         concat!("roverlang ", env!("CARGO_PKG_VERSION"))
     );
 }
+
+#[test]
+fn machine_diagnostics_and_stdin_are_single_json_documents() {
+    use std::{io::Write, process::Stdio};
+    for args in [
+        ["check", "tests/fixtures/invalid.lua", "--json"],
+        ["api", "missing", "--json"],
+    ] {
+        let out = cli(&args);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(out.stderr.is_empty());
+        let reply: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(reply["success"], false);
+        assert!(reply["error"]["code"].is_string());
+    }
+    let mut child = Command::new(env!("CARGO_BIN_EXE_roverlang"))
+        .args(["call", "json.encode", "--json", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(br#"{"value":{"ok":true}}"#)
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    let reply: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(reply["result"], r#"{"ok":true}"#);
+}

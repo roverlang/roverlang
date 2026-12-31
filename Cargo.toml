@@ -1,6 +1,6 @@
 [package]
 name = "roverlang"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 edition = "2024"
 license = "BSD-3-Clause"
 repository = "https://github.com/urban233/roverlang"
@@ -8,8 +8,17 @@ description = "Portable automation for humans and AI agents with embedded Lua"
 publish = false
 
 [dependencies]
+cap-fs-ext = "4.0.3"
+cap-std = "4.0.3"
+cap-tempfile = "4.0.3"
 mlua = { version = "0.12.3", features = ["lua55", "vendored"] }
+schemars = "1.2.3"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.158", features = ["float_roundtrip"] }
 
 [profile.release]
 strip = "symbols"
 lto = "thin"
+
+[dev-dependencies]
+tempfile = "3.27.0"

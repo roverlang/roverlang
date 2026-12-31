@@ -1,0 +1,96 @@
+//! Shared execution contract. Adapters only translate values and render outcomes.
+mod permissions;
+mod registry;
+pub mod runtime;
+mod stdlib;
+
+pub use permissions::Context;
+pub use registry::{Operation, registry};
+
+use serde::Serialize;
+
+pub type Result<T> = std::result::Result<T, Failure>;
+
+/// A portable diagnostic. Resource errors include only the caller's spelling
+/// of the path, never a resolved path, OS error string or file contents.
+#[derive(Debug, Clone, Serialize)]
+pub struct Failure {
+    pub code: &'static str,
+    pub message: String,
+    pub operation: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    pub retryable: bool,
+}
+
+impl Failure {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            operation: String::new(),
+            path: None,
+            retryable: false,
+        }
+    }
+    pub fn invalid(message: impl Into<String>) -> Self {
+        Self::new("INVALID_ARGUMENT", message)
+    }
+    pub fn at(mut self, path: &str) -> Self {
+        self.path = Some(path.to_owned());
+        self
+    }
+    pub fn in_op(mut self, name: &str) -> Self {
+        self.operation = name.to_owned();
+        self
+    }
+    fn denied() -> Self {
+        Self::new("PERMISSION_DENIED", "Access denied")
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} [{}] {}", self.operation, self.code, self.message)?;
+        if let Some(path) = &self.path {
+            write!(f, " ({path})")?;
+        }
+        Ok(())
+    }
+}
+
+/// Reject integer literals outside Lua's signed range before serde_json can
+/// reinterpret them as floats. Skip quoted strings, including escaped quotes.
+/// The JSON parser remains responsible for validating the complete grammar.
+pub fn parse_json(text: &str) -> Result<serde_json::Value> {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' => {
+                i += 1;
+                while i < bytes.len() && bytes[i] != b'"' {
+                    if bytes[i] == b'\\' {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+                i += 1;
+            }
+            b'-' | b'0'..=b'9' => {
+                let start = i;
+                while i < bytes.len()
+                    && matches!(bytes[i], b'0'..=b'9' | b'.' | b'e' | b'E' | b'-' | b'+')
+                {
+                    i += 1;
+                }
+                let number = &text[start..i];
+                if !number.contains(['.', 'e', 'E']) && number.parse::<i64>().is_err() {
+                    return Err(Failure::invalid("Expected a signed 64-bit integer"));
+                }
+            }
+            _ => i += 1,
+        }
+    }
+    serde_json::from_str(text).map_err(|_| Failure::new("INVALID_JSON", "Malformed JSON"))
+}

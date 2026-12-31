@@ -1,0 +1,87 @@
+"""Run a release acceptance test outside the checkout with an empty PATH.
+
+Python is the external verifier only. No part of Roverlang loads this script.
+"""
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import statistics
+import subprocess
+import tempfile
+import time
+
+REPO = Path(__file__).resolve().parents[1]
+NAME = "roverlang.exe" if os.name == "nt" else "roverlang"
+
+
+def imports(binary):
+    """Use host tooling to record dependencies before clearing the child's PATH."""
+    if os.name == "nt":
+        finder = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
+        base = subprocess.check_output(
+            [finder, "-latest", "-products", "*", "-requires",
+             "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
+            text=True,
+        ).strip()
+        dumpbin = sorted(Path(base).glob("VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe"))[-1]
+        args = [dumpbin, "/dependents"]
+    else:
+        args = ["otool", "-L"] if platform.system() == "Darwin" else ["ldd"]
+    report = subprocess.check_output([*args, binary], text=True)
+    print(report)
+    assert "lua" not in report.lower(), report
+
+
+def verify(work):
+    binary = Path(shutil.copy2(REPO / "target/release" / NAME, work))
+    imports(binary)
+    env = {"PATH": ""}
+    if os.name == "nt":
+        env["SystemRoot"] = os.environ["SystemRoot"]
+
+    def run(*args):
+        process = subprocess.run(
+            [binary, *args], cwd=work, env=env, capture_output=True, timeout=15
+        )
+        assert process.returncode == 0, (args, process.stderr, process.stdout)
+        return process.stdout.decode("utf-8")
+
+    # Discover how to read a file before supplying any Lua or project files.
+    assert "guide" in run("--help")
+    assert "fs.read" in run("guide")
+    schema = json.loads(run("api", "fs.read", "--json"))
+    assert schema["permissions"] == ["filesystem.read"]
+    assert schema["input_schema"]["required"] == ["path"]
+    request = schema["example"]
+    (work / request["path"]).write_bytes(b"hello\r\n")
+    reply = run("--allow-read=.", "call", schema["name"], "--json", json.dumps(request))
+    assert json.loads(reply) == {"success": True, "result": "hello\r\n"}
+
+    (work / "src").mkdir()
+    (work / "src" / "release.txt").write_bytes(b"abc")
+    for example in ("hello.lua", "filesystem.lua", "build.lua"):
+        shutil.copy2(REPO / "examples" / example, work)
+        assert not run("check", example)
+        output = run("--allow-read=.", "--allow-write=.", "run", example)
+        if example == "hello.lua":
+            assert output.strip() == "Hello from Roverlang!"
+    assert (work / "out/summary.txt").read_bytes() == b"HELLO\r\n"
+    report = json.loads((work / "out/report.json").read_text(encoding="utf-8"))
+    assert report["files"] == [{"name": "release.txt", "bytes": 3}]
+
+    # These warm starts include process creation and an empty Lua execution.
+    samples = []
+    for _ in range(25):
+        start = time.perf_counter_ns()
+        run("eval", "")
+        samples.append((time.perf_counter_ns() - start) / 1e6)
+    print(json.dumps({"os": report["os"], "arch": report["arch"],
+                      "bytes": binary.stat().st_size,
+                      "median_start_ms": round(statistics.median(samples), 3)}))
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as directory:
+        verify(Path(directory))

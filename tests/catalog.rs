@@ -1,0 +1,262 @@
+//! Check the public executable against an independent oracle. Exercise the
+//! script, direct command and JSON adapter with separate filesystem fixtures.
+use serde_json::{Value, json};
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Output},
+};
+
+const BIN: &str = env!("CARGO_BIN_EXE_roverlang");
+
+fn invoke(dir: &Path, grants: bool, args: &[&str]) -> Output {
+    let mut cmd = Command::new(BIN);
+    cmd.current_dir(dir).env("ROVER_TEST", "ok");
+    if grants {
+        cmd.args([
+            "--allow-read=.",
+            "--allow-write=.",
+            "--allow-env=ROVER_TEST",
+        ])
+        .arg(format!("--allow-exec={BIN}"));
+    }
+    cmd.args(args).output().unwrap()
+}
+
+fn parse(output: &Output) -> Value {
+    assert!(output.stderr.is_empty(), "{output:?}");
+    serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{output:?}"))
+}
+
+/// Discover argument order from the schema like an agent would, then verify
+/// both returned values and effects against hand-written expectations.
+#[test]
+fn all_twenty_operations_agree() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    // macOS may resolve /var as /private/var and Windows canonicalize
+    // returns a verbatim prefix. Ask the child for its native spelling.
+    let cwd = String::from_utf8(invoke(dir, true, &["system", "cwd"]).stdout).unwrap();
+    assert_eq!(
+        fs::canonicalize(&cwd).unwrap(),
+        fs::canonicalize(dir).unwrap()
+    );
+    let api = parse(&invoke(dir, false, &["api", "--json"]));
+    let schemas = api.as_array().unwrap();
+    assert_eq!(schemas.len(), 20);
+    let version = String::from_utf8(invoke(dir, false, &["--version"]).stdout).unwrap();
+    let cases = [
+        ("fs.read", json!({"path":"src"}), json!("abc")),
+        ("fs.write", json!({"path":"out","text":"xyz"}), json!(3)),
+        (
+            "fs.copy",
+            json!({"source":"src","destination":"out"}),
+            json!(3),
+        ),
+        ("fs.exists", json!({"path":"src"}), json!(true)),
+        (
+            "fs.list",
+            json!({"path":"."}),
+            json!([".hidden", "input.json", "src"]),
+        ),
+        (
+            "fs.stat",
+            json!({"path":"src"}),
+            json!({"kind":"file","size":3}),
+        ),
+        ("fs.mkdirs", json!({"path":"out/sub"}), json!(true)),
+        (
+            "path.join",
+            json!({"parts":["a","b"]}),
+            json!(Path::new("a").join("b")),
+        ),
+        (
+            "path.resolve",
+            json!({"path":"temp/../a"}),
+            json!(Path::new(&cwd).join("a")),
+        ),
+        (
+            "path.basename",
+            json!({"path":"a/item.txt"}),
+            json!("item.txt"),
+        ),
+        ("path.extension", json!({"path":"a/item.txt"}), json!("txt")),
+        (
+            "json.encode",
+            json!({"value":{"b":[],"a":null}}),
+            json!(r#"{"a":null,"b":[]}"#),
+        ),
+        (
+            "json.decode",
+            json!({"text":"[{},null,[]]"}),
+            json!([{}, null, []]),
+        ),
+        ("json.read", json!({"path":"input.json"}), json!([true])),
+        ("json.write", json!({"path":"out","value":[true]}), json!(6)),
+        ("system.os", json!({}), json!(std::env::consts::OS)),
+        (
+            "system.arch",
+            json!({}),
+            json!(if cfg!(target_arch = "aarch64") {
+                "arm64"
+            } else {
+                std::env::consts::ARCH
+            }),
+        ),
+        ("system.cwd", json!({}), json!(cwd)),
+        ("env.get", json!({"name":"ROVER_TEST"}), json!("ok")),
+        (
+            "process.run",
+            json!({"program":BIN,"options":{"args":["--version"]}}),
+            json!({"stdout":version,"stderr":"","exit_code":0,"signal":null,"timed_out":false}),
+        ),
+    ];
+    for (name, input, expected) in cases {
+        let schema = schemas.iter().find(|s| s["name"] == name).unwrap();
+        assert!(schema["example"].is_object() && schema["output_schema"].is_object());
+        let keys = schema["parameters"].as_array().unwrap();
+        let mut cli = name.split('.').map(str::to_owned).collect::<Vec<_>>();
+        let mut params = vec![];
+        for key in keys.iter().map(|k| k.as_str().unwrap()) {
+            let Some(v) = input.get(key) else { continue };
+            cli.push(
+                v.as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| v.to_string()),
+            );
+            params.push(v);
+        }
+        let cli = cli.iter().map(String::as_str).collect::<Vec<_>>();
+        let lua = format!(
+            "local args=json.decode([==[{}]==]) print(json.encode({name}(table.unpack(args))))",
+            json!(params)
+        );
+        let arg = input.to_string();
+        let call = ["call", name, "--json", &arg];
+        let protected = !schema["permissions"].as_array().unwrap().is_empty();
+        for (i, args) in [call.as_slice(), &cli, &["eval", &lua]].iter().enumerate() {
+            let root = tempfile::tempdir().unwrap();
+            let p = if matches!(name, "system.cwd" | "path.resolve") {
+                dir
+            } else {
+                root.path()
+            };
+            fs::write(p.join("src"), "abc").unwrap();
+            fs::write(p.join(".hidden"), "").unwrap();
+            fs::write(p.join("input.json"), "[true]").unwrap();
+            if protected {
+                let denied = invoke(p, false, args);
+                assert_eq!(denied.status.code(), Some(1), "{name} {denied:?}");
+                if i == 0 {
+                    assert_eq!(parse(&denied)["error"]["code"], "PERMISSION_DENIED");
+                } else {
+                    assert!(
+                        String::from_utf8_lossy(&denied.stderr).contains("PERMISSION_DENIED"),
+                        "{denied:?}"
+                    );
+                }
+                assert!(!p.join("out").exists());
+            }
+            let out = invoke(p, true, args);
+            assert!(out.status.success(), "{name} {out:?}");
+            let actual = match i {
+                0 => parse(&out)["result"].clone(),
+                1 if expected.is_string() => json!(String::from_utf8(out.stdout).unwrap()),
+                _ => parse(&out),
+            };
+            assert_eq!(actual, expected, "{name} adapter {i}");
+            match name {
+                "fs.write" => assert_eq!(fs::read(p.join("out")).unwrap(), b"xyz"),
+                "fs.copy" => assert_eq!(fs::read(p.join("out")).unwrap(), b"abc"),
+                "json.write" => assert_eq!(fs::read(p.join("out")).unwrap(), b"[true]"),
+                "fs.mkdirs" => assert!(p.join("out/sub").is_dir()),
+                _ => (),
+            }
+        }
+        let invalid = invoke(dir, true, &["call", name, "--json", r#"{"unknown":true}"#]);
+        assert_eq!(invalid.status.code(), Some(1));
+        assert_eq!(
+            parse(&invalid)["error"]["code"],
+            "INVALID_ARGUMENT",
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn failed_copies_leave_existing_files_intact() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(dir.join("dst"), "old").unwrap();
+    fs::write(dir.join("src"), "new").unwrap();
+    fs::hard_link(dir.join("dst"), dir.join("alias")).unwrap();
+    for args in [
+        ["fs", "copy", "missing", "dst", "true"],
+        ["fs", "copy", "src", "dst", "false"],
+        ["fs", "copy", "dst", "dst", "true"],
+        ["fs", "copy", "alias", "dst", "true"],
+    ] {
+        assert!(!invoke(dir, true, &args).status.success());
+        assert_eq!(fs::read(dir.join("dst")).unwrap(), b"old");
+    }
+    let out = invoke(dir, true, &["fs", "copy", "src", "dst", "true"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(fs::read(dir.join("dst")).unwrap(), b"new");
+    assert_eq!(fs::read(dir.join("alias")).unwrap(), b"old");
+}
+
+#[test]
+fn invalid_values_fail_before_side_effects() {
+    let tmp = tempfile::tempdir().unwrap();
+    let p = tmp.path();
+    for source in [
+        "json.write('out',{[3]=3})",
+        "json.write('out',{1,x=2})",
+        "local t={} t.x=t json.write('out',t)",
+        "json.write('out',0/0)",
+        "json.write('out',1/0)",
+        "fs.write('out',123)",
+        "fs.write('out','hi',1)",
+        "path.join({'a','/b'})",
+        "json.decode('9223372036854775808')",
+    ] {
+        let out = invoke(p, true, &["eval", source]);
+        assert_eq!(out.status.code(), Some(1), "{source} {out:?}");
+        assert!(!p.join("out").exists());
+    }
+}
+
+#[test]
+fn deterministic_child_output_and_timeout() {
+    let tmp = tempfile::tempdir().unwrap();
+    let child = |source: &str, timeout: u32| {
+        let payload =
+            json!({"program":BIN,"options":{"timeout":timeout,"args":["eval",source]}}).to_string();
+        parse(&invoke(
+            tmp.path(),
+            true,
+            &["call", "process.run", "--json", &payload],
+        ))
+    };
+    let failed = child("print(string.rep('x',100000)) error('child error')", 20);
+    assert_eq!(failed["result"]["exit_code"], 1);
+    assert_eq!(
+        failed["result"]["stdout"]
+            .as_str()
+            .unwrap()
+            .trim_end()
+            .len(),
+        100000
+    );
+    assert!(
+        failed["result"]["stderr"]
+            .as_str()
+            .unwrap()
+            .contains("child error")
+    );
+    assert_eq!(child("while true do end", 1)["result"]["timed_out"], true);
+    assert_eq!(
+        child("print(string.rep('x',1100000))", 20)["error"]["code"],
+        "LIMIT_EXCEEDED"
+    );
+}
