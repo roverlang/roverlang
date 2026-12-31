@@ -1,0 +1,25 @@
+# Candidate API v1
+
+The [machine reference](api-v1.json) records names, argument order, schemas, examples, errors, permissions, preview availability and an MCP response. Generate it with `python3 scripts/contract.py --update` after a release build. Review the diff before accepting an intentional change. CI runs without the update flag and compares parsed JSON, including array order. The reference version is independent of the executable version.
+
+For 1.x, preserve existing names, argument order, return shapes, permission requirements, error meanings and exit statuses. New optional inputs must preserve omission behavior. Clients should ignore additional response metadata and treat unknown errors as failures. Announce deprecations and replacement examples in the changelog before removing a feature in a major release. An urgent safety fix may tighten validation. Document such changes and migration steps.
+
+## Migrating from 0.9.0
+
+- Send nested options and transaction commands as named objects. Duplicate JSON keys are errors, including equivalent escaped spellings.
+- Use `field` for a schema-owned argument path when present. It can include zero-based indexes. Refresh discovery for ranges. `DB_BUSY` indicates retry after backoff. An absent acknowledgement can mean a committed mutation. Reconcile state before retrying.
+- JSON documents are limited to 64 containers on a path and 200,000 values. JSON writes check the encoded 8 MiB file limit before publication.
+- Check `dry_run` on a descriptor or `roverlang/dryRun` in MCP metadata before invoking CLI preview. MCP does not accept a per-request preview switch.
+- Existing text-mode scripts continue to work. Put literal parameters after `--`. Use structured mode only with scripts that explicitly produce a result.
+
+## Candidate targets
+
+The [CI matrix](../.github/workflows/ci.yml) uses [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Every job checks the architecture reported by the running executable. A runner image establishes a tested configuration only after the job passes. It cannot establish the oldest compatible OS or system libraries.
+
+| OS | x86-64 | ARM64 |
+| --- | --- | --- |
+| Linux | Ubuntu 24.04 | Ubuntu 24.04 ARM |
+| macOS | macOS 15 Intel | macOS 15 |
+| Windows | Windows Server 2025 | Windows 11 ARM |
+
+Before general availability, verify packaged artifacts on the minimum declared OS versions, record native imports and provide a rollback path. Do not infer universal platform support from source compatibility.

@@ -24,12 +24,12 @@ An adapter owns its wire format. It cannot grant permissions or implement operat
 
 | Area | Owns | Dependency rule |
 | --- | --- | --- |
-| `main.rs` and `cli/` | Parse flags, choose a command, map exit codes | Keep host operations out of argument parsing |
-| `core/` | Context, portable values, results, errors and cancellation | No Lua or transport types |
-| `registry/` | Operation definitions, schema generation, dispatch and examples | Reject duplicate names and missing policy metadata |
-| `permissions/` | Grants, path boundaries, budgets and effect recording | Default deny host access. No interactive grants during agent calls |
+| `main.rs` | Parse flags, choose a command, map exit codes | Keep host operations out of argument parsing |
+| `lib.rs`, `permissions.rs` | Context, portable values, results, errors and cancellation | No Lua or transport types |
+| `registry.rs` | Operation definitions, schema generation, dispatch and examples | Reject duplicate names and missing policy metadata |
+| `permissions.rs` | Pinned grants, path boundaries and per-call state | Default deny host access. No interactive grants during agent calls |
 | `stdlib/` | Native implementations by module | Access external resources through the authorized context |
-| `runtime/` | Lua state, type conversion, bindings and hooks | Restrict libraries and load text source only |
+| `runtime.rs` | Lua state, type conversion, bindings and hooks | Restrict libraries and load text source only |
 | `main.rs`, `mcp.rs` | JSON calls and MCP over stdio | Keep logs off protocol stdout |
 
 The binary and library share one crate. The table describes responsibilities. Narrow modules currently live in individual Rust files. Keep the public function signatures independent of the choice of interpreter.

@@ -6,7 +6,7 @@
 
 | Command after `roverlang` | Behavior |
 | --- | --- |
-| `run <script.lua>` | Compile text source, then execute it in a fresh state |
+| `run <script.lua> [--json or --input-json INPUT] [-- args...]` | Execute a fresh Lua state with optional [workflow data](#workflow-data) |
 | `check <script.lua> [--json]` | Compile without running the script. Syntax only. Unknown globals and bad dynamic calls can still fail at runtime |
 | `--version` or `-V` | Show the package version |
 | `--help` or `-h` | Show supported commands |
@@ -18,6 +18,14 @@
 | `call <module.operation> --json <object>` | Invoke one operation with a JSON argument object. Accept `-` to read it from stdin |
 
 Use exit status 0 for successful execution, 1 for compilation, runtime or operation failure, and 2 for CLI misuse. In human mode, send successful output to stdout and errors to stderr. A successful `check` is silent. Script input files are read by the host. Choosing a script does not grant that script filesystem access.
+
+## Workflow data
+
+`arg[0]` holds the script name. Arguments after `--` populate `arg[1]` onward exactly as supplied, even when they resemble host flags. Ordinary runs send `print` to stdout.
+
+`--input-json` accepts one JSON value or `-` for bounded UTF-8 stdin. `--json` supplies JSON null. These options enable `rover.input()` and `rover.result(value)`. Input is a Lua value shared within the run. Call `rover.result` once with a portable value, using `json.null` for null. The host snapshots the value immediately and emits the success envelope only after normal completion. Missing results return `MISSING_RESULT`. An unhandled Lua error discards the result. Completed host effects remain in place. In this mode `print` goes to stderr, or is suppressed with `--audit`. Protect stdout and ordinary script diagnostics as sensitive.
+
+See [API compatibility](compatibility.md) for field diagnostics, JSON budgets and retry rules. A failed response write returns status 1 when delivering a successful result. No second write to the same failed output is attempted.
 
 ## Dry runs
 
