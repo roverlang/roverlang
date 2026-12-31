@@ -93,6 +93,9 @@ pub(super) fn store(
             if !meta.is_file() {
                 return Err(Failure::new("FS_IO", "Expected a regular file"));
             }
+            if ctx.preview && !overwrite {
+                return Err(Failure::new("FS_EXISTS", "Destination exists"));
+            }
             if let Some(src) = source {
                 // Compare metadata from open handles, including case aliases
                 // and hard links. Windows needs handles for file identifiers.
@@ -111,9 +114,13 @@ pub(super) fn store(
         Err(e) => return Err(io_error(e)),
     }
     ctx.checkpoint()?;
+    if ctx.preview {
+        return Ok(data.len() as u64);
+    }
     if overwrite {
         let mut temp = cap_tempfile::TempFile::new(&parent).map_err(io_error)?;
         temp.write_all(data).map_err(io_error)?;
+        ctx.checkpoint()?;
         temp.replace(name).map_err(io_error)?;
     } else {
         let mut options = OpenOptions::new();
@@ -157,6 +164,13 @@ pub(super) fn list(ctx: &Context, args: PathArg) -> Result<Vec<String>> {
     let dir = descend(root, &rel, false).map_err(|e| e.at(&args.path))?;
     let mut names = vec![];
     for entry in dir.entries().map_err(io_error)? {
+        ctx.checkpoint()?;
+        if names.len() >= 100_000 {
+            return Err(Failure::new(
+                "LIMIT_EXCEEDED",
+                "Directory exceeds 100000 entries",
+            ));
+        }
         names.push(
             entry
                 .map_err(io_error)?

@@ -152,7 +152,7 @@ fn send(ctx: &Context, raw: &str, options: &Options, tls: TlsConfig) -> Result<R
         return Err(limit());
     }
     let headers = headers(&options.headers)?;
-    let deadline = Instant::now() + Duration::from_secs(timeout.into());
+    let deadline = ctx.until(Instant::now() + Duration::from_secs(timeout.into()));
     for hop in 0..=5 {
         ctx.checkpoint()?;
         let remaining = deadline

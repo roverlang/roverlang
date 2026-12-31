@@ -16,6 +16,9 @@ struct Root {
 
 /// Directory handles pin the selected roots for the lifetime of an invocation.
 pub struct Context {
+    pub(crate) preview: bool,
+    pub(crate) audit: bool,
+    pub(crate) deadline: Option<std::time::Instant>,
     // A worker replaces only this token between calls. Grants remain pinned.
     pub(crate) cancellation: Arc<AtomicBool>,
     pub(crate) cwd: PathBuf,
@@ -41,6 +44,9 @@ impl Context {
             .map_err(|_| Failure::new("FS_IO", "Cannot determine working directory"))?;
         Ok(Self {
             cwd,
+            preview: false,
+            audit: false,
+            deadline: None,
             cancellation: Arc::default(),
             db_reads: vec![],
             db_writes: vec![],
@@ -53,11 +59,30 @@ impl Context {
         })
     }
 
+    /// Only the launching host selects these modes. A call cannot change
+    /// either choice through its arguments or MCP metadata.
+    pub fn modes(&mut self, audit: bool, preview: bool) {
+        self.audit = audit;
+        self.preview = preview;
+    }
+
+    /// Nested blocking calls share the remaining script time. Standalone
+    /// operations and long-lived MCP sessions retain their own timeouts.
+    pub(crate) fn until(&self, local: std::time::Instant) -> std::time::Instant {
+        self.deadline.map_or(local, |end| end.min(local))
+    }
+
     pub(crate) fn cancelled(&self) -> bool {
         self.cancellation.load(Ordering::Acquire)
     }
 
     pub(crate) fn checkpoint(&self) -> Result<()> {
+        if self
+            .deadline
+            .is_some_and(|end| std::time::Instant::now() >= end)
+        {
+            return Err(Failure::new("LIMIT_EXCEEDED", "Script deadline reached"));
+        }
         if self.cancelled() {
             return Err(Failure::new("CANCELLED", "Operation cancelled"));
         }
@@ -236,4 +261,23 @@ pub(crate) fn network_url(raw: &str) -> Result<url::Url> {
         return Err(invalid());
     }
     Ok(url)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn deadlines_only_shorten_local_timeouts() {
+        let mut ctx = Context::new().unwrap();
+        let now = Instant::now();
+        let later = now + Duration::from_secs(30);
+        assert_eq!(ctx.until(later), later);
+        ctx.deadline = Some(now + Duration::from_secs(10));
+        assert_eq!(ctx.until(later), ctx.deadline.unwrap());
+        assert_eq!(ctx.until(now), now);
+        ctx.deadline = Some(now);
+        assert_eq!(ctx.checkpoint().unwrap_err().code, "LIMIT_EXCEEDED");
+    }
 }

@@ -119,6 +119,13 @@ fn invalid_utf8() -> Failure {
 
 pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
     let options = input.options;
+    // Live stream events carry raw child text on the same descriptor as
+    // audit records. Refuse this combination before launching the child.
+    if ctx.audit && options.stream {
+        return Err(Failure::invalid(
+            "Live streaming conflicts with audit logging",
+        ));
+    }
     if !(1..=3600).contains(&options.timeout)
         || options.args.iter().any(|arg| arg.contains('\0'))
         || options.env.values().any(|value| value.contains('\0'))
@@ -140,7 +147,7 @@ pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
     {
         return Err(Failure::invalid("Windows requires an explicit .exe path"));
     }
-    let deadline = Instant::now() + Duration::from_secs(options.timeout.into());
+    let deadline = ctx.until(Instant::now() + Duration::from_secs(options.timeout.into()));
     let mut command = Command::new(path);
     command
         .args(options.args)

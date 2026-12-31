@@ -33,5 +33,7 @@ jobs:
       - name: Verify SQLite without a system installation
         if: runner.os == 'Linux'
         run: python3 scripts/sqlite_isolated.py
+      - name: Verify release candidate budgets, audit and dry runs
+        run: python3 scripts/hardening.py
       - name: Replay RoverBench fixtures and capture measurements
         run: python3 scripts/roverbench.py

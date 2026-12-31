@@ -9,7 +9,9 @@ use std::{
 
 const HELP: &str = "Roverlang — portable automation with embedded Lua
 
-Usage: roverlang [grants] <command>
+Usage: roverlang [grants] [--audit] [--dry-run] <command>
+  --audit              Log operation metadata on stderr
+  --dry-run            Preview call only: fs.write, fs.copy, fs.move, json.write
   run <file> | check <file> [--json] | eval <source>
   mcp                  Serve MCP tools over stdio
   guide | api [module|operation] [--json]
@@ -71,7 +73,7 @@ fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()>
     Ok(())
 }
 
-fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str) -> Result<Value> {
+fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str, preview: bool) -> Result<Value> {
     let op = ops
         .iter()
         .find(|op| op.name == name)
@@ -90,7 +92,20 @@ fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str) -> Result<Val
         input
     };
     let args = roverlang::parse_json(input).map_err(|e| e.in_op(name))?;
-    op.invoke(ctx, args)
+    let value = op.invoke(ctx, args)?;
+    if preview {
+        return Ok(json!({"dry_run":true,"operation":op.name,"effects":op.effects}));
+    }
+    Ok(value)
+}
+
+// Probe one extra byte so oversized scripts cannot run a valid prefix.
+fn read_script(path: &str) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(8 * 1024 * 1024 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
@@ -106,7 +121,7 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
                 (source.as_bytes().to_vec(), "eval")
             } else {
                 (
-                    fs::read(source).map_err(|_| {
+                    read_script(source).map_err(|_| {
                         Failure::new("SCRIPT_IO", "Cannot read script")
                             .at(source)
                             .in_op(action)
@@ -178,11 +193,17 @@ fn main() -> ExitCode {
     };
     let n = args
         .iter()
-        .take_while(|s| s.starts_with("--allow-"))
+        .take_while(|s| s.starts_with("--allow-") || matches!(s.as_str(), "--audit" | "--dry-run"))
         .count();
     let (flags, command) = args.split_at(n);
+    let preview = flags.iter().any(|f| f == "--dry-run");
+    let audit = flags.iter().any(|f| f == "--audit");
     let ctx = Context::new().and_then(|mut ctx| {
-        for flag in flags {
+        if preview && !command.first().is_some_and(|s| s == "call") {
+            return Err(usage());
+        }
+        ctx.modes(audit, preview);
+        for flag in flags.iter().filter(|s| s.starts_with("--allow-")) {
             let (key, value) = flag.split_once('=').ok_or_else(usage)?;
             ctx.grant(key, value).map_err(|e| e.in_op("cli"))?;
         }
@@ -199,7 +220,9 @@ fn main() -> ExitCode {
             [action, _, _] if action == "check" => {
                 dispatch(ctx, &command[..2]).map(|_| json!({"valid":true}))
             }
-            [_, name, flag, input] if flag == "--json" => call(&ctx, &registry(), name, input),
+            [_, name, flag, input] if flag == "--json" => {
+                call(&ctx, &registry(), name, input, preview)
+            }
             _ => Err(usage()),
         })
         .map(|value| println!("{}", json!({"success":true,"result":value})))
@@ -211,6 +234,8 @@ fn main() -> ExitCode {
         Err(e) => {
             if json_error {
                 println!("{}", json!({"success":false,"error":e}));
+            } else if audit {
+                eprintln!("{}", json!({"event":"failure","status":e.code}));
             } else {
                 eprintln!("{e}");
             }

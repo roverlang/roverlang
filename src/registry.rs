@@ -60,8 +60,8 @@ pub(crate) fn define<
             if !input.is_object() {
                 return Err(Failure::invalid("Expected an argument object"));
             }
-            let args =
-                serde_json::from_value(input).map_err(|e| Failure::invalid(e.to_string()))?;
+            let args = serde_json::from_value(input)
+                .map_err(|_| Failure::invalid("Arguments do not match the operation schema"))?;
             let result = run(ctx, args)?;
             serde_json::to_value(result)
                 .map_err(|_| Failure::new("INTERNAL", "Result encoding failed"))
@@ -73,7 +73,34 @@ impl Operation {
     /// The common dispatch boundary associates even validation failures
     /// with the operation selected by the caller.
     pub fn invoke(&self, ctx: &Context, args: Value) -> Result<Value> {
-        (self.handler)(ctx, args).map_err(|e| e.in_op(self.name))
+        // Preview is closed by default. Each supported handler has a guard
+        // immediately before its first mutation, after ordinary validation.
+        let result = ctx
+            .checkpoint()
+            .and_then(|_| {
+                if ctx.preview
+                    && !matches!(self.name, "fs.write" | "fs.copy" | "fs.move" | "json.write")
+                {
+                    return Err(Failure::new(
+                        "PREVIEW_UNSUPPORTED",
+                        "No preview for this operation",
+                    ));
+                }
+                (self.handler)(ctx, args)
+            })
+            .map_err(|e| e.in_op(self.name));
+        if ctx.audit {
+            // Only compile-time metadata belongs here. Even paths, option
+            // names and result lengths can disclose caller-controlled data.
+            use std::io::Write;
+            let event = json!({"event":"operation","operation":self.name,
+                "effects":self.effects,"dry_run":ctx.preview,
+                "status":result.as_ref().map_or_else(|e| e.code, |_| "OK")});
+            // Failure to emit telemetry must never encourage retrying a
+            // mutation that already committed.
+            let _ = writeln!(std::io::stderr().lock(), "{event}");
+        }
+        result
     }
 
     /// The CLI and Lua bind the same sequence of positional values to names.

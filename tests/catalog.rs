@@ -346,7 +346,7 @@ fn invalid_values_fail_before_side_effects() {
 }
 
 #[test]
-fn deterministic_child_output_and_timeout() {
+fn deterministic_child_output_and_fuel_exhaustion() {
     let tmp = tempfile::tempdir().unwrap();
     let child = |source: &str, timeout: u32| {
         let payload =
@@ -373,7 +373,17 @@ fn deterministic_child_output_and_timeout() {
             .unwrap()
             .contains("child error")
     );
-    assert_eq!(child("while true do end", 1)["result"]["timed_out"], true);
+    // The child now exhausts Lua fuel before the parent timer fires.
+    // tests/process.rs exercises the independent OS process tree timeout.
+    let stopped = child("while true do end", 20);
+    assert_eq!(stopped["result"]["timed_out"], false);
+    assert_eq!(stopped["result"]["exit_code"], 1);
+    assert!(
+        stopped["result"]["stderr"]
+            .as_str()
+            .unwrap()
+            .contains("LIMIT_EXCEEDED")
+    );
     assert_eq!(
         child("print(string.rep('x',1100000))", 20)["error"]["code"],
         "LIMIT_EXCEEDED"

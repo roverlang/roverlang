@@ -72,6 +72,10 @@ pub(super) fn move_entry(ctx: &Context, arg: Move) -> Result<bool> {
         Err(e) if e.kind() == io::ErrorKind::NotFound => (),
         Err(e) => return Err(io_error(e).at(&arg.destination)),
     }
+    ctx.checkpoint()?;
+    if ctx.preview {
+        return Ok(true);
+    }
     rename(&from, &old, &to, &new).map_err(|e| io_error(e).at(&arg.destination))?;
     Ok(true)
 }

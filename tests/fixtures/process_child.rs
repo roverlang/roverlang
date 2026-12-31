@@ -20,6 +20,12 @@ fn main() {
             assert_eq!(io::stdin().read_line(&mut String::new()).unwrap(), 0);
             process::exit(7);
         }
+        "ambient" => {
+            // Execution grants trust the binary with OS access. Roverlang
+            // file grants do not follow a child into its own filesystem API.
+            assert!(env::var_os("ROVER_PARENT").is_none());
+            println!("{}", std::fs::read_to_string("child-only.txt").unwrap());
+        }
         "pressure" => {
             let count = args.next().unwrap().parse().unwrap();
             let writer = thread::spawn(move || io::stderr().write_all(&vec![b'e'; count]).unwrap());

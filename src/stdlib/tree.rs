@@ -19,14 +19,20 @@ pub(super) struct Entry {
 /// Collect a bounded snapshot before reporting success. Sort the complete
 /// relative paths, since sorting each directory alone gives a different order
 /// for siblings such as "a.txt" and "a/b".
-pub(super) fn snapshot(root: &Dir, reject_links: bool, max_entries: usize) -> Result<Vec<Entry>> {
+pub(super) fn snapshot(
+    ctx: &Context,
+    root: &Dir,
+    reject_links: bool,
+    max_entries: usize,
+) -> Result<Vec<Entry>> {
     let mut entries = Vec::new();
-    visit(root, "", 0, reject_links, max_entries, &mut entries)?;
+    visit(ctx, root, "", 0, reject_links, max_entries, &mut entries)?;
     entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     Ok(entries)
 }
 
 fn visit(
+    ctx: &Context,
     dir: &Dir,
     prefix: &str,
     depth: usize,
@@ -35,6 +41,7 @@ fn visit(
     out: &mut Vec<Entry>,
 ) -> Result<()> {
     for item in dir.entries().map_err(io_error)? {
+        ctx.checkpoint()?;
         if depth >= MAX_DEPTH || out.len() >= max_entries {
             return Err(Failure::new(
                 "LIMIT_EXCEEDED",
@@ -61,6 +68,7 @@ fn visit(
         if meta.is_dir() {
             let child = descend(dir, Path::new(&leaf), false)?;
             visit(
+                ctx,
                 &child,
                 &format!("{name}/"),
                 depth + 1,
@@ -76,7 +84,7 @@ fn visit(
 fn scan(ctx: &Context, path: &str) -> Result<Vec<Entry>> {
     let (root, rel) = ctx.locate(path, Access::Read)?;
     let dir = descend(root, &rel, false).map_err(|e| e.at(path))?;
-    snapshot(&dir, false, MAX_ENTRIES).map_err(|e| e.at(path))
+    snapshot(ctx, &dir, false, MAX_ENTRIES).map_err(|e| e.at(path))
 }
 
 pub(super) fn walk(ctx: &Context, arg: PathArg) -> Result<Vec<String>> {
@@ -131,8 +139,9 @@ pub(super) struct Remove {
 /// anything. Reverse lexical order visits children before their parent. Never
 /// remove a new entry that appeared after the snapshot by clearing a directory
 /// wholesale. An I/O error during the commit phase can still leave partial work.
-fn clear(dir: &Dir) -> Result<()> {
-    for entry in snapshot(dir, true, MAX_ENTRIES)?.into_iter().rev() {
+fn clear(ctx: &Context, dir: &Dir) -> Result<()> {
+    for entry in snapshot(ctx, dir, true, MAX_ENTRIES)?.into_iter().rev() {
+        ctx.checkpoint()?;
         let path = Path::new(&entry.name);
         let parent = descend(dir, path.parent().unwrap(), false)?;
         let leaf = path.file_name().unwrap();
@@ -151,10 +160,12 @@ fn clear(dir: &Dir) -> Result<()> {
 
 pub(super) fn remove(ctx: &Context, arg: Remove) -> Result<bool> {
     let (parent, leaf, dir) = super::changes::source(ctx, &arg.path)?;
+    ctx.checkpoint()?;
     if dir {
         if arg.recursive {
             let child = descend(&parent, Path::new(&leaf), false)?;
-            clear(&child).map_err(|e| e.at(&arg.path))?;
+            clear(ctx, &child).map_err(|e| e.at(&arg.path))?;
+            ctx.checkpoint()?;
         }
         parent.remove_dir(leaf)
     } else {

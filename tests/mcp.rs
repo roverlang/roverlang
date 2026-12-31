@@ -211,16 +211,43 @@ fn cancellation_releases_a_live_process_and_skips_a_queued_write() {
         thread::sleep(Duration::from_millis(10));
     }
     c.call(json!(2), "fs.write", json!({"path":"skipped","text":"bad"}));
+    // Fill the 16 slots while the first call is blocked. Excess work
+    // must be rejected before dispatch and pings must remain responsive.
+    for id in 10..24 {
+        c.call(json!(id), "system.os", json!({}));
+    }
+    c.call(
+        json!(24),
+        "fs.write",
+        json!({"path":"overflow","text":"bad"}),
+    );
+    assert_eq!(c.recv(json!(24))["error"]["code"], -32000);
     c.send(json!({"jsonrpc":"2.0","id":3,"method":"ping"}));
     assert_eq!(c.recv(json!(3))["result"], json!({}));
-    for id in [json!(2), json!("live")] {
+    for id in (10..24)
+        .map(|id| json!(id))
+        .chain([json!(2), json!("live")])
+    {
         c.send(
             json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":id}}),
         );
     }
-    c.call(json!(4), "time.format", json!({"milliseconds":0}));
+    // Cancellations retain their slots until the worker retires the IDs.
+    // Retry a pure call only on the explicit queue-full response.
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut id = 25;
+    let reply = loop {
+        c.call(json!(id), "time.format", json!({"milliseconds":0}));
+        let reply = c.recv(json!(id));
+        if reply["error"]["code"] != -32000 {
+            break reply;
+        }
+        assert!(Instant::now() < deadline);
+        thread::sleep(Duration::from_millis(10));
+        id += 1;
+    };
     assert_eq!(
-        c.recv(json!(4))["result"]["structuredContent"]["result"],
+        reply["result"]["structuredContent"]["result"],
         "1970-01-01T00:00:00Z"
     );
     File::options()
@@ -229,6 +256,7 @@ fn cancellation_releases_a_live_process_and_skips_a_queued_write() {
         .unwrap()
         .try_lock()
         .unwrap();
+    assert!(!root.join("overflow").exists());
     assert!(!root.join("skipped").exists());
     c.finish();
 }

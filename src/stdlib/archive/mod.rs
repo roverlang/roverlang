@@ -61,6 +61,7 @@ fn hash(ctx: &Context, arg: PathArg) -> Result<String> {
     let mut hasher = Sha256::new();
     let mut buffer = [0; 32768];
     loop {
+        ctx.checkpoint()?;
         let n = file.read(&mut buffer).map_err(io_error)?;
         if n == 0 {
             break;

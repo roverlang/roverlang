@@ -130,7 +130,7 @@ impl Plan {
         let (root, rel) = ctx.locate(&arg.source, Access::Read)?;
         let source = descend(root, &rel, false)?;
         let mut plan = Self::default();
-        for entry in tree::snapshot(&source, true, MAX_ENTRIES)? {
+        for entry in tree::snapshot(ctx, &source, true, MAX_ENTRIES)? {
             if entry.directory {
                 plan.add(&entry.name, true, 0, std::io::empty())?;
             } else {

@@ -177,10 +177,10 @@ pub(super) fn operations() -> Vec<Operation> {
         ),
         define(
             "fs.list",
-            "List immediate names in UTF-8 byte order",
+            "List up to 100000 immediate names in UTF-8 byte order",
             &["path"],
             (READ, "read directory"),
-            &["FS_NOT_FOUND", "FS_IO", "INVALID_UTF8"],
+            &["FS_NOT_FOUND", "FS_IO", "INVALID_UTF8", "LIMIT_EXCEEDED"],
             json!({"path":"."}),
             fs::list,
         ),

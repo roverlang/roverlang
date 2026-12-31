@@ -39,6 +39,9 @@ fn process_contract() {
         assert!(output.stderr.is_empty(), "{output:?}");
         serde_json::from_slice(&output.stdout).unwrap()
     };
+    std::fs::write(dir.path().join("child-only.txt"), "ambient").unwrap();
+    let ambient = run(json!({"args":["ambient"]}));
+    assert_eq!(ambient["result"]["stdout"], "ambient\n");
     let args = [
         "echo",
         "",

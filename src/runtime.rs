@@ -5,7 +5,56 @@ use mlua::{
     Function, Lua, LuaOptions, MultiValue, StdLib, Table, Value as LuaValue, chunk::ChunkMode,
 };
 use serde_json::Value;
-use std::rc::Rc;
+use std::{
+    cell::Cell,
+    io::Write,
+    rc::Rc,
+    time::{Duration, Instant},
+};
+
+fn limit() -> Failure {
+    Failure::new("LIMIT_EXCEEDED", "Lua resource budget exhausted").in_op("run")
+}
+
+/// Shared Lua tables can represent exponentially larger trees once aliases
+/// are expanded. Charge each visit and key before copying any string to Rust.
+struct Conversion {
+    nodes: usize,
+    bytes: usize,
+}
+
+impl Conversion {
+    fn text(&mut self, value: mlua::LuaString) -> Result<String> {
+        self.bytes = self
+            .bytes
+            .checked_sub(value.as_bytes().len())
+            .ok_or_else(limit)?;
+        Ok(value
+            .to_str()
+            .map_err(|_| Failure::invalid("Expected UTF-8"))?
+            .to_string())
+    }
+}
+
+/// A caught hook error must not restore authority to call the host. A sticky
+/// flag also prevents a protected call from reporting success on exhaustion.
+#[derive(Default)]
+struct Budget {
+    spent: Cell<bool>,
+    ticks: Cell<u32>,
+    calls: Cell<u32>,
+    output: Cell<usize>,
+}
+
+impl Budget {
+    fn check(&self, exceeded: bool) -> mlua::Result<()> {
+        if exceeded || self.spent.get() {
+            self.spent.set(true);
+            return Err(mlua::Error::runtime("Lua resource budget exhausted"));
+        }
+        Ok(())
+    }
+}
 
 /// Use a private marker so an empty array can round-trip without changing
 /// ordinary empty tables (objects). JSON null must survive assignment to a key.
@@ -43,13 +92,19 @@ fn to_lua(lua: &Lua, value: Value) -> mlua::Result<LuaValue> {
 
 /// Inspect raw entries rather than trusting Lua's length operator for sparse
 /// tables. Track ancestors only, so shared but acyclic children remain legal.
-fn from_lua(v: LuaValue, marker: &Table, stack: &mut Vec<Table>) -> Result<Value> {
+fn from_lua(
+    v: LuaValue,
+    marker: &Table,
+    stack: &mut Vec<Table>,
+    budget: &mut Conversion,
+) -> Result<Value> {
+    budget.nodes = budget.nodes.checked_sub(1).ok_or_else(limit)?;
     let invalid = || Failure::invalid("Expected a portable JSON value");
     match v {
         LuaValue::Boolean(b) => Ok(b.into()),
         LuaValue::Integer(i) => Ok(i.into()),
         LuaValue::Number(n) if n.is_finite() => Ok(n.into()),
-        LuaValue::String(s) => Ok(s.to_str().map_err(|_| invalid())?.to_string().into()),
+        LuaValue::String(s) => Ok(budget.text(s)?.into()),
         LuaValue::Table(t) => {
             if stack.len() >= 64 || stack.contains(&t) {
                 return Err(Failure::invalid("Cyclic or too deeply nested table"));
@@ -59,13 +114,13 @@ fn from_lua(v: LuaValue, marker: &Table, stack: &mut Vec<Table>) -> Result<Value
             let mut map = serde_json::Map::new();
             for pair in t.pairs::<LuaValue, LuaValue>() {
                 let (key, child) = pair.map_err(|_| invalid())?;
-                let value = from_lua(child, marker, stack)?;
+                let value = from_lua(child, marker, stack, budget)?;
                 match key {
                     LuaValue::Integer(i) if i >= 1 => {
                         array.insert(i, value);
                     }
                     LuaValue::String(s) => {
-                        map.insert(s.to_str().map_err(|_| invalid())?.to_string(), value);
+                        map.insert(budget.text(s)?, value);
                     }
                     _ => return Err(invalid()),
                 }
@@ -87,7 +142,12 @@ fn from_lua(v: LuaValue, marker: &Table, stack: &mut Vec<Table>) -> Result<Value
     }
 }
 
-fn install(lua: &Lua, ctx: Rc<Context>, ops: Vec<Operation>) -> mlua::Result<()> {
+fn install(
+    lua: &Lua,
+    ctx: Rc<Context>,
+    ops: Vec<Operation>,
+    budget: Rc<Budget>,
+) -> mlua::Result<()> {
     let marker = lua.create_table()?;
     marker.set("__metatable", false)?;
     lua.set_named_registry_value("array", marker.clone())?;
@@ -113,7 +173,37 @@ fn install(lua: &Lua, ctx: Rc<Context>, ops: Vec<Operation>) -> mlua::Result<()>
         )
         .eval()?;
     let globals = lua.globals();
+    let output = budget.clone();
+    let tostring: Function = globals.get("tostring")?;
+    globals.set(
+        "print",
+        lua.create_function(move |_, args: MultiValue| {
+            // Charge before publishing a line and never hold the stdout lock
+            // while invoking an arbitrary Lua __tostring metamethod.
+            let mut line = Vec::new();
+            for (i, arg) in args.into_iter().enumerate() {
+                let text: mlua::LuaString = tostring.call(arg)?;
+                let bytes = text.as_bytes();
+                output.check(
+                    output.output.get() + line.len() + bytes.len() + usize::from(i > 0) + 1
+                        > 8 * 1024 * 1024,
+                )?;
+                if i > 0 {
+                    line.push(b'\t');
+                }
+                line.extend_from_slice(&bytes);
+            }
+            line.push(b'\n');
+            output.check(output.output.get() + line.len() > 8 * 1024 * 1024)?;
+            output.output.set(output.output.get() + line.len());
+            std::io::stdout()
+                .lock()
+                .write_all(&line)
+                .map_err(mlua::Error::external)
+        })?,
+    )?;
     for op in ops {
+        let budget = budget.clone();
         let (module, name) = op.name.split_once('.').unwrap();
         let table = match globals.get::<Option<Table>>(module)? {
             Some(t) => t,
@@ -126,9 +216,15 @@ fn install(lua: &Lua, ctx: Rc<Context>, ops: Vec<Operation>) -> mlua::Result<()>
         let ctx = ctx.clone();
         let marker = marker.clone();
         let call = lua.create_function(move |lua, values: MultiValue| {
+            budget.check(budget.calls.get() >= 10_000 || ctx.checkpoint().is_err())?;
+            budget.calls.set(budget.calls.get() + 1);
+            let mut conversion = Conversion {
+                nodes: 200_000,
+                bytes: 16 * 1024 * 1024,
+            };
             let args = values
                 .into_iter()
-                .map(|v| from_lua(v, &marker, &mut vec![]))
+                .map(|v| from_lua(v, &marker, &mut vec![], &mut conversion))
                 .collect::<Result<Vec<_>>>();
             match args
                 .and_then(|v| op.positional(v))
@@ -158,16 +254,29 @@ fn install(lua: &Lua, ctx: Rc<Context>, ops: Vec<Operation>) -> mlua::Result<()>
 /// Compile text in a fresh VM. In check mode no callback is installed and no
 /// top-level code runs, even if the caller has supplied grants.
 pub fn execute(
-    ctx: Context,
+    mut ctx: Context,
     ops: Vec<Operation>,
     source: Vec<u8>,
     name: &str,
     run: bool,
 ) -> Result<()> {
-    let runtime = |e: mlua::Error| Failure::new("LUA_RUNTIME", e.to_string()).in_op("run");
+    if source.len() > 8 * 1024 * 1024 {
+        return Err(limit());
+    }
+    let end = Instant::now() + Duration::from_secs(60);
+    ctx.deadline = Some(end);
+    let budget = Rc::new(Budget::default());
+    let runtime = |e: mlua::Error| {
+        if budget.spent.get() || Instant::now() >= end || matches!(e, mlua::Error::MemoryError(_)) {
+            limit()
+        } else {
+            Failure::new("LUA_RUNTIME", e.to_string()).in_op("run")
+        }
+    };
     let libs = StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::UTF8 | StdLib::COROUTINE;
     let lua = Lua::new_with(libs, LuaOptions::default()).map_err(runtime)?;
-    for key in ["dofile", "loadfile", "load"] {
+    lua.set_memory_limit(64 * 1024 * 1024).map_err(runtime)?;
+    for key in ["dofile", "loadfile", "load", "warn"] {
         lua.globals().set(key, LuaValue::Nil).map_err(runtime)?;
     }
     let script = lua
@@ -181,8 +290,21 @@ pub fn execute(
                 .in_op("check")
         })?;
     if run {
-        install(&lua, Rc::new(ctx), ops).map_err(runtime)?;
+        install(&lua, Rc::new(ctx), ops, budget.clone()).map_err(runtime)?;
+        let fuel = budget.clone();
+        lua.set_global_hook(
+            mlua::HookTriggers::new().every_nth_instruction(1000),
+            move |_, _| {
+                fuel.ticks.set(fuel.ticks.get().saturating_add(1));
+                fuel.check(fuel.ticks.get() >= 10_000 || Instant::now() >= end)?;
+                Ok(mlua::VmState::Continue)
+            },
+        )
+        .map_err(runtime)?;
         script.call::<()>(()).map_err(runtime)?;
+        if budget.spent.get() || Instant::now() >= end {
+            return Err(limit());
+        }
     }
     Ok(())
 }
