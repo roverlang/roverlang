@@ -173,6 +173,15 @@ fn all_twenty_operations_agree() {
                 _ => (),
             }
         }
+        // Try too many positional arguments, including on zero-argument
+        // functions, and an unknown JSON field. None may reach a handler.
+        let mut extra = name.split('.').collect::<Vec<_>>();
+        extra.extend(std::iter::repeat_n("null", keys.len() + 1));
+        assert_eq!(invoke(dir, true, &extra).status.code(), Some(2), "{name}");
+        let extra_lua = format!("{}({})", name, vec!["json.null"; keys.len() + 1].join(","));
+        let err = invoke(dir, true, &["eval", &extra_lua]);
+        assert_eq!(err.status.code(), Some(1), "{name}");
+        assert!(String::from_utf8_lossy(&err.stderr).contains("INVALID_ARGUMENT"));
         let invalid = invoke(dir, true, &["call", name, "--json", r#"{"unknown":true}"#]);
         assert_eq!(invalid.status.code(), Some(1));
         assert_eq!(
@@ -259,4 +268,47 @@ fn deterministic_child_output_and_timeout() {
         child("print(string.rep('x',1100000))", 20)["error"]["code"],
         "LIMIT_EXCEEDED"
     );
+}
+
+#[test]
+fn grants_are_independent_and_do_not_come_from_json() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    fs::write(dir.join("src"), b"abc").unwrap();
+    // A copy must have both grants. Payload fields cannot add authority.
+    for flag in ["--allow-read=.", "--allow-write=."] {
+        let out = invoke(dir, false, &[flag, "fs", "copy", "src", "dst"]);
+        assert_eq!(out.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&out.stderr).contains("PERMISSION_DENIED"));
+        assert!(!dir.join("dst").exists());
+    }
+    let out = invoke(
+        dir,
+        false,
+        &[
+            "call",
+            "fs.read",
+            "--json",
+            r#"{"path":"src","allow_read":"."}"#,
+        ],
+    );
+    assert_eq!(parse(&out)["error"]["code"], "INVALID_ARGUMENT");
+    let out = invoke(
+        dir,
+        false,
+        &["--allow-env=OTHER", "env", "get", "ROVER_TEST"],
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let out = invoke(
+        dir,
+        false,
+        &[
+            "--allow-read=.",
+            "call",
+            "fs.exists",
+            "--json",
+            r#"{"path":"missing"}"#,
+        ],
+    );
+    assert_eq!(parse(&out), json!({"success":true,"result":false}));
 }

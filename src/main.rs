@@ -23,6 +23,8 @@ fn usage() -> Failure {
     Failure::new("USAGE", HELP).in_op("cli")
 }
 
+/// Human help and machine schemas come from the same immutable descriptors.
+/// A module is always a collection, even when it exposes only one operation.
 fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()> {
     let selected: Vec<_> = ops
         .iter()
@@ -42,7 +44,20 @@ fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()>
             println!(
                 "{}({})  {}  {:?}",
                 op.name,
-                op.parameters.join(", "),
+                op.parameters
+                    .iter()
+                    .map(|name| {
+                        let required = op.input_schema["required"]
+                            .as_array()
+                            .is_some_and(|fields| fields.iter().any(|key| key == *name));
+                        if required {
+                            name.to_string()
+                        } else {
+                            format!("{name}?")
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 op.description,
                 op.permissions
             );
@@ -100,7 +115,7 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
         }
         [action] if action == "guide" => {
             println!(
-                "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans.\nLua uses json.null and json.array() for null and empty arrays."
+                "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans. A ? marks an optional argument.\nLua uses json.null and json.array() for null and empty arrays."
             );
             inspect(&ops, None, false)?;
         }

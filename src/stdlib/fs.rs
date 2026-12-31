@@ -2,14 +2,18 @@
 use super::PathArg;
 use crate::{
     Context, Failure, Result,
-    permissions::{Access, descend, io_error},
+    permissions::{Access, descend, io_error, is_link},
 };
-use cap_fs_ext::{FollowSymlinks, OpenOptionsFollowExt};
-use cap_std::fs::{File, OpenOptions};
-use std::io::Read;
+use cap_fs_ext::{FollowSymlinks, MetadataExt, OpenOptionsFollowExt};
+use cap_std::fs::{File, Metadata, OpenOptions};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::io::{Read, Write};
 
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 
+/// Check the entry type before opening so an ordinary read cannot block on
+/// a named pipe. Reapply no-follow at open time in case the entry changed.
 fn open(ctx: &Context, path: &str) -> Result<File> {
     let (root, rel) = ctx.locate(path, Access::Read)?;
     let name = rel
@@ -49,13 +53,6 @@ pub(super) fn read(ctx: &Context, args: PathArg) -> Result<String> {
         })
         .map_err(|e| e.at(&args.path))
 }
-
-use crate::permissions::is_link;
-use cap_fs_ext::MetadataExt;
-use cap_std::fs::Metadata;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-use std::io::Write;
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

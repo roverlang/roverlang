@@ -31,7 +31,13 @@ def imports(binary):
         args = ["otool", "-L"] if platform.system() == "Darwin" else ["ldd"]
     report = subprocess.check_output([*args, binary], text=True)
     print(report)
-    assert "lua" not in report.lower(), report
+    # Exclude the executable path itself, which may contain a checkout or
+    # temporary directory with "lua" in its name.
+    libraries = "\n".join(line.lower() for line in report.splitlines()
+                          if line.startswith((" ", "\t")))
+    assert "liblua" not in libraries and "lua5" not in libraries, report
+    if os.name == "nt":
+        assert "vcruntime" not in report.lower(), report
 
 
 def verify(work):

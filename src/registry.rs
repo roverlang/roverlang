@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 
 type Handler = dyn Fn(&Context, Value) -> Result<Value>;
 
+/// The serialized view is the agent discovery document. A function pointer
+/// stays inside the process and can never be supplied by an external caller.
 #[derive(Serialize)]
 pub struct Operation {
     pub name: &'static str,
@@ -89,6 +91,8 @@ impl Operation {
     }
 }
 
+/// Construct a self-contained catalog for an invocation. Descriptor errors
+/// are programmer errors and must fail even when listing APIs without running.
 pub fn registry() -> Vec<Operation> {
     let ops = stdlib::operations();
     // A duplicate would shadow one binding in Lua while the CLI chose the

@@ -30,6 +30,8 @@ pub(super) fn encode(_: &Context, arg: JsonValue) -> Result<String> {
 pub(super) fn decode(_: &Context, arg: Text) -> Result<Value> {
     crate::parse_json(&arg.text)
 }
+/// Reuse the text reader so that parsing JSON cannot bypass read grants,
+/// input limits or UTF-8 validation.
 pub(super) fn read(ctx: &Context, arg: PathArg) -> Result<Value> {
     crate::parse_json(&fs::read(ctx, arg)?)
 }
@@ -50,6 +52,8 @@ pub(super) struct Env {
     name: String,
 }
 
+/// Check the grant first. Only an authorized caller may distinguish an empty
+/// variable from one which is absent.
 pub(super) fn env(ctx: &Context, arg: Env) -> Result<Option<String>> {
     if arg.name.is_empty() || arg.name.contains(['=', '\0']) {
         return Err(Failure::invalid("Invalid variable name"));

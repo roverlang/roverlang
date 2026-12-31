@@ -1,0 +1,4 @@
+# The MSVC Redistributable is installed on hosted runners, but a fresh
+# Windows machine may lack it. Build Rust and vendored Lua with the same CRT.
+[target.'cfg(all(target_os = "windows", target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
