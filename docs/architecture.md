@@ -61,6 +61,10 @@ Traversal, globbing and recursive removal share a [bounded directory walk](../sr
 
 The [format handlers](../src/stdlib/formats/mod.rs) work on portable values and strings. They compose with the existing file and HTTP operations. The [data decision](decisions/0006-data.md) describes loss checks, explicit conversion rules and the wall clock.
 
+## Archives
+
+The [archive codecs](../src/stdlib/archive/codecs.rs) parse bounded buffers. A [shared tree plan](../src/stdlib/archive/plan.rs) checks names, conflicts and expanded sizes before writing. A no-replace rename publishes the staged directory. The [archive decision](decisions/0007-archives.md) covers verification, supported formats and residual risks.
+
 ## Candidate components
 
 See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. The [HTTP decision](decisions/0005-http.md) covers synchronous requests, origin grants and TLS. Evaluate bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).

@@ -1,6 +1,6 @@
-# Roverlang v0.5 specification
+# Roverlang v0.6 specification
 
-**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP and data processing. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing and archives. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -103,6 +103,14 @@ The names in parentheses are also the structured argument keys. Optional argumen
 | `time.parse(text)` | Signed Unix milliseconds | None |
 | `time.format(milliseconds)` | UTC timestamp | None |
 | `time.now()` | Current Unix milliseconds | Wall clock, no grant required |
+| `hash.sha256(path)` | Lowercase SHA-256 hexadecimal digest | Read file |
+| `hash.verify(path, sha256)` | True on match, error otherwise | Read file |
+| `zip.create(source, destination)` | ZIP byte count | Read directory and write file |
+| `zip.extract(source, destination[, sha256])` | Sum of expanded file sizes | Read file and write directory |
+| `tar.create(source, destination)` | TAR byte count | Read directory and write file |
+| `tar.extract(source, destination[, sha256])` | Sum of expanded file sizes | Read file and write directory |
+| `gzip.compress(source, destination)` | GZIP byte count | Read file and write file |
+| `gzip.decompress(source, destination[, sha256])` | Expanded byte count | Read file and write file |
 
 ## Portability rules
 
@@ -234,3 +242,28 @@ Use `base64` for the standard alphabet with required padding where applicable or
 ### Limits
 
 CSV text, YAML and TOML documents, regex input and replacement output, and both sides of encoding conversions have an 8 MiB limit. CSV permits 100,000 fields. YAML and TOML permit 100,000 value nodes and depth 64 below the root. Regex patterns are limited to 4,096 bytes with a 2 MiB compiled size setting and 100,000 matches per collection or replacement. Exceeding these budgets raises `LIMIT_EXCEEDED`. Transport and parser limits also apply.
+
+## Archives and file integrity
+
+Hashing streams regular files through a read grant with constant scratch space. It can handle files larger than the archive budget. Verification accepts exactly 64 hexadecimal digits in either case. Bad syntax raises `INVALID_ARGUMENT` and a different digest raises `CHECKSUM_MISMATCH`. A digest only establishes integrity relative to the supplied expectation. Get that expectation through a trusted channel.
+
+The optional `sha256` argument to extraction or decompression checks the complete input file before parsing. It covers the archive bytes, including compression. Omit it for an unchecked digest. Format validation still applies. For CLI calls, pass the digest as literal text. For example, an agent can use this payload with `call zip.extract --json` and the required grants.
+
+```json
+{"source":"bundle.zip","destination":"unpacked"}
+```
+
+### Formats
+
+- ZIP and TAR creation take the contents of a directory, including empty directories and hidden files. Names use `/` and are sorted by UTF-8 bytes. The source directory itself is omitted. Links and special files are refused. Extraction writes only ordinary files and directories. Original permissions, owners and timestamps are not restored.
+- ZIP supports stored and Deflate entries. Duplicate names, overlapping entries and inconsistent headers are refused. Encrypted entries are unsupported. Reading through EOF checks the file CRC.
+- TAR creation uses USTAR. Names must fit its name and prefix fields. Extraction accepts basic regular file and directory records with two terminating zero blocks. It rejects links, extended metadata records, sparse entries and appended archives. TAR header checksums do not cover the payload.
+- GZIP processes one member. The destination name comes from the caller. Concatenated members, trailing bytes and invalid checksums are refused. For `.tar.gz`, decompress to a new TAR file and then extract that file. See [archive.lua](../examples/archive.lua).
+
+### Limits and failure behavior
+
+Both the archive file and total expanded file contents are limited to 8 MiB each. ZIP and TAR allow up to 1,024 entries including implicit directories. Each path is limited to 32 components and 1,024 UTF-8 bytes. Host file systems and USTAR may impose tighter limits.
+
+Reject absolute paths, empty components, `.`, `..`, backslashes, drive prefixes, control characters, Windows-reserved punctuation and device names, and components ending in a dot or space. Refuse duplicates, lowercase name collisions and paths requiring a file to act as a directory. Unsafe entries raise `UNSAFE_ENTRY`, corrupt or unsupported formats raise `INVALID_ARCHIVE` and budget violations raise `LIMIT_EXCEEDED`.
+
+All destinations must be new and their parent directories must exist. A pre-existing destination produces a filesystem error. Extraction validates the full tree before staging beneath the granted parent. A no-replace rename publishes the completed tree. File outputs use exclusive creation after conversion. Cleanup on filesystem failure is best effort. Use trusted, quiescent roots. The runtime cannot guarantee cleanup after a crash.

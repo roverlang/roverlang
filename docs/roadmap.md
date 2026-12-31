@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.5 data processing verified in development build `0.5.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.5. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.6 archives and file integrity verified in development build `0.6.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.6. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -73,7 +73,17 @@
 
 **Status:** [Acceptance record](verification-0.5.md) and [implementation decisions](decisions/0006-data.md).
 
-**Next work:** v0.6 ZIP, TAR, GZIP and file hashes. Begin with round trips, checksum failures, traversal rejection and bounded extraction on each OS.
+## 0.6 · Archives and file integrity
+
+- [x] Round-trip ZIP, TAR and GZIP with binary files, nested directories and Unicode names.
+- [x] Verify SHA-256 against a known digest and refuse mismatches before extraction.
+- [x] Reject traversal, conflicting names, links, special entries and corrupt inputs.
+- [x] Enforce input, expanded byte, entry and depth limits without publishing partial trees.
+- [x] Exercise all eight operations through Lua, CLI and agent JSON. Verify interoperability with independent archive readers on Linux, macOS and Windows.
+
+**Status:** [Acceptance record](verification-0.6.md) and [implementation decisions](decisions/0007-archives.md).
+
+**Next work:** v0.7 bundled SQLite and persistence. Begin with fixtures for transactions, rollback, bound parameters and access controls without a separate SQLite installation.
 
 ## 0.2–0.9 · Build out the standard library
 

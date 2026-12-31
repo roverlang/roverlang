@@ -6,7 +6,7 @@ Roverlang is a cross-platform automation runtime for humans and AI agents. The g
 
 ## Try the common runtime
 
-**Development build 0.5.0-alpha.1.** All 42 v0.5 operations share the Rust registry. The command line, Lua and JSON interfaces run today. MCP is planned for 0.8. Use trusted scripts only. This alpha has explicit grants and per-operation limits, but no isolation guarantee or script-wide CPU or memory quota.
+**Development build 0.6.0-alpha.1.** All 50 v0.6 operations share the Rust registry. The command line, Lua and JSON interfaces run today. MCP is planned for 0.8. Use trusted scripts only. This alpha has explicit grants and per-operation limits, but no isolation guarantee or script-wide CPU or memory quota.
 
 Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 is compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
@@ -85,7 +85,7 @@ export ROVER_EXE="$PWD/target/release/roverlang"
 "$ROVER_EXE" --allow-exec="$ROVER_EXE" process run "$ROVER_EXE" '{"args":["--version"],"stream":true}'
 ```
 
-Look for `roverlang 0.5.0-alpha.1` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
+Look for `roverlang 0.6.0-alpha.1` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
 
 ## Fetch JSON and download a file
 
@@ -117,6 +117,26 @@ The first command preserves the leading zeroes in the identifier and the Unicode
 
 The other commands return an object containing two items and the Unix timestamp `0`. See the [data format contract](docs/specification.md#data-formats-and-time) for supported values, limits and errors.
 
+## Package and verify a directory
+
+Try a ZIP round trip in a temporary directory. The source and destination need separate grants. Each output must be new.
+
+```sh
+bin="$PWD/target/release/roverlang"
+work=$(mktemp -d)
+(
+    cd "$work" || exit 1
+    mkdir src
+    printf 'abc' > src/message.txt
+    "$bin" --allow-read=src --allow-write=. zip create src bundle.zip
+    digest=$("$bin" --allow-read=. hash sha256 bundle.zip)
+    "$bin" --allow-read=. --allow-write=. zip extract bundle.zip restored "$digest"
+    "$bin" --allow-read=restored hash verify restored/message.txt ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+)
+```
+
+Expect a ZIP byte count, `3` extracted bytes and `true`. For downloaded artifacts, supply a digest from a trusted source. The [archive example](examples/archive.lua) verifies a loopback download, then builds ZIP and compressed TAR files. Run it with the standalone verifier above. See the [archive contract](docs/specification.md#archives-and-file-integrity) for limits and unsupported formats.
+
 ## Project guide
 
 | Document | What to use it for |
@@ -124,8 +144,9 @@ The other commands return an object containing two items and the Unix timestamp 
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
-| [Specification](docs/specification.md) | v0.5 commands, 42 operations, permissions and errors |
+| [Specification](docs/specification.md) | v0.6 commands, 50 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
+| [v0.6 acceptance record](docs/verification-0.6.md) | Archive round trips, integrity failures and extraction limits |
 | [v0.5 acceptance record](docs/verification-0.5.md) | Round trips, malformed inputs and portable reports |
 | [v0.4 acceptance record](docs/verification-0.4.md) | Network policy, TLS, download integrity and portability |
 | [v0.3 acceptance record](docs/verification-0.3.md) | Live output, child cleanup and portability checks |
