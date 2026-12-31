@@ -1,6 +1,6 @@
 # Architecture
 
-Milestone 0 has one small host in [src/main.rs](../src/main.rs). It embeds Lua, reads source, compiles it, and optionally runs it. This document describes the target design. Add modules as their first consumer lands.
+The [CLI](../src/main.rs) binds a [registry](../src/registry.rs) of [20 operations](../src/stdlib/mod.rs) to direct commands and single JSON requests. The [Lua adapter](../src/runtime.rs) installs the same definitions in a fresh VM. The [host context](../src/permissions.rs) supplies grants to handlers. MCP and centralized resource budgets are future extensions.
 
 ## One operation, several callers
 
@@ -9,7 +9,7 @@ flowchart TD
     Lua[Lua functions] --> Registry
     CLI[CLI commands] --> Registry
     JSON[JSON calls] --> Registry
-    MCP[MCP over stdio] --> Registry
+    MCP[Planned MCP over stdio] --> Registry
     Registry[Operation registry] --> Validate[Decode and validate typed arguments]
     Validate --> Policy[Check capabilities and limits]
     Policy --> Handler[Native Rust handler]
@@ -32,11 +32,11 @@ An adapter owns its wire format. It cannot grant permissions or implement operat
 | `runtime/` | Lua state, type conversion, bindings and hooks | Restrict libraries and load text source only |
 | `protocol/` | JSON calls, then MCP over stdio | Keep logs off protocol stdout |
 
-Start with a single crate. Extract `lib.rs` when dispatch needs a second caller. Keep the public function signatures independent of the choice of interpreter.
+The binary and library share one crate. The table describes responsibilities. Narrow modules currently live in individual Rust files. Keep the public function signatures independent of the choice of interpreter.
 
 ## First implementation example
 
-Define `fs.read` with a typed `ReadArgs { path }`, string output, required `filesystem.read` capability and the errors in the [specification](specification.md). Use one descriptor for its CLI argument name, Lua position, schema, examples and documentation. Derive serializable types and schemas where possible. Consider Serde and a schema generator at that point.
+The registry defines `fs.read` with a typed `PathArg { path }`, string output, required `filesystem.read` capability and the errors in the [specification](specification.md). Use one descriptor for its CLI argument name, Lua position, schema, examples and documentation. Derive serializable types and schemas where possible. Serde decodes typed inputs and Schemars generates their schemas.
 
 1. Parse the adapter input into the same arguments. Reject unknown fields and avoid lossy coercion.
 2. Resolve relative paths against the invocation directory. Authorize the requested resource before opening it. Keep the caller's spelling for diagnostics.
@@ -55,4 +55,4 @@ Define `fs.read` with a typed `ReadArgs { path }`, string output, required `file
 
 ## Candidate components
 
-The only direct dependency today is `mlua`. Evaluate `clap` for CLI parsing, Serde for structured data, `ureq` with Rustls for synchronous HTTP, `walkdir` and `globset` for trees, and bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).
+See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. Evaluate `ureq` with Rustls for synchronous HTTP, `walkdir` and `globset` for trees, and bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).

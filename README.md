@@ -4,30 +4,53 @@
 
 Roverlang is a cross-platform automation runtime for humans and AI agents. The goal is to ship one executable per platform with a built-in toolkit. Write a Lua script for a workflow, run a single command from a terminal, or let an agent call the same operation with structured data.
 
-## Try the starter
+## Try the common runtime
 
-**Milestone 0 · 0.1.0-alpha.1 in development.** Today the Rust host can run or check Lua 5.5 source. The automation library, permissions, JSON calls and MCP server are planned. Use only trusted scripts. This build has no resource limits or isolation guarantee.
+**Development build 0.1.0-alpha.2.** All 20 v0.1 operations share the Rust registry. The command line, Lua and JSON interfaces run today. MCP is planned for 0.8. Use trusted scripts only. This alpha has explicit grants and per-operation limits, but no isolation guarantee or script-wide CPU or memory quota.
 
-Building requires stable Rust with Cargo and a native C toolchain. Cargo fetches dependencies on the first build. Lua is compiled into the executable.
+Build with stable Rust, Cargo and a native C toolchain. Cargo fetches dependencies on the first build. Lua 5.5 is compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
 ```sh
-cargo run --locked -- check examples/hello.lua
-cargo run --locked -- run examples/hello.lua
+cargo build --locked --release
+target/release/roverlang check examples/hello.lua
+target/release/roverlang run examples/hello.lua
+target/release/roverlang guide
+target/release/roverlang api fs.read --json
 ```
 
-The first command succeeds silently. The second prints `Hello from Roverlang!`. Run `cargo build --locked --release` for `target/release/roverlang` (`roverlang.exe` on Windows).
+The check is silent on success. The script prints `Hello from Roverlang!`. See [local verification](AGENTS.md) for a macOS linker troubleshooting note.
 
-## What we are building next
+## One file, three interfaces
 
-Start with [the first operation](docs/roadmap.md#first-operation). A single Rust implementation of `fs.read` will power all three v0.1 entry points. These are **planned examples**.
+Read the same source from Lua, the terminal and a structured agent call. The grant belongs to the invocation, so no script can widen it.
 
-| Caller | Read the same file |
-| --- | --- |
-| Lua | `local text = fs.read("notes.txt")` |
-| Terminal | `roverlang fs read notes.txt` |
-| Agent | `roverlang call fs.read --json '{"path":"notes.txt"}'` |
+```sh
+target/release/roverlang --allow-read=examples eval 'print(fs.read("examples/hello.lua"))'
+target/release/roverlang --allow-read=examples fs read examples/hello.lua
+target/release/roverlang --allow-read=examples call fs.read --json '{"path":"examples/hello.lua"}'
+```
 
-An MCP adapter will join them later. The same permission checks, results and error codes must apply to every caller.
+The terminal writes the exact UTF-8 bytes. Lua's `print` adds a newline. A structured call returns one JSON object. Remove the grant to see `PERMISSION_DENIED` and exit status 1.
+
+## Build a report in a temporary directory
+
+This walkthrough keeps output separate from your checkout. The [filesystem example](examples/filesystem.lua) writes uppercase text. The [build example](examples/build.lua) creates a deterministic file inventory and includes the host OS and architecture.
+
+```sh
+repo="$PWD"
+work=$(mktemp -d)
+(
+    cd "$work" || exit 1
+    mkdir src
+    printf 'hello\n' > notes.txt
+    printf 'abc' > src/release.txt
+    "$repo/target/release/roverlang" --allow-read=. --allow-write=. run "$repo/examples/filesystem.lua"
+    "$repo/target/release/roverlang" --allow-read=. --allow-write=. run "$repo/examples/build.lua"
+    "$repo/target/release/roverlang" --allow-read=out json read out/report.json
+)
+```
+
+To verify all examples with a standalone copy and empty PATH, run `python3 scripts/standalone.py` after the release build. Python is only a test harness.
 
 ## Project guide
 
@@ -38,6 +61,7 @@ An MCP adapter will join them later. The same permission checks, results and err
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
 | [Specification](docs/specification.md) | v0.1 commands, 20 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
+| [v0.1 acceptance record](docs/verification-0.1.md) | Evidence for each milestone requirement and platform measurements |
 | [RoverBench](docs/benchmarks.md) | How to measure agent performance and portability |
 | [Contributor guide](AGENTS.md) | Development commands and review checklist |
 

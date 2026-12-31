@@ -20,6 +20,14 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=/usr/bin/cc
 ```
 
+## Commenting standard
+
+Write Rustdoc for public behavior and internal boundaries where a caller can make a costly mistake. Explain why a limit exists, which invariants a handler relies on, and how OS-specific or partial failures are handled. Document surprising conversion rules with examples or a focused test. Prefer meaningful names to comments that repeat individual statements. Update comments and fixtures together when the contract changes.
+
+## Milestone verification
+
+Read both the milestone tasks and its exit criterion. Map each requirement to a test, a runnable example or recorded evidence. Repeat the check from a clean checkout and run the actual release binary on each target before checking a box. Keep implementation, verified platforms and future work distinct. After the release build, run `python3 scripts/standalone.py` for the offline acceptance check. Its metrics are smoke measurements, not a full RoverBench trial.
+
 ## Review checklist
 
 - Keep changes scoped to the current milestone. Record substantial design changes in `docs/decisions/`.

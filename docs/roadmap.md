@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** Milestone 0, development build `0.1.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.1. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.1 common runtime verified in development build `0.1.0-alpha.2`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.1. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -12,7 +12,7 @@
 
 ## First operation
 
-**Next change: implement `fs.read` end to end.** Use this one operation to validate the architecture before expanding the catalog.
+**Verified.** The first operation exercises each step below. See the [acceptance record](verification-0.1.md) for the corresponding tests.
 
 1. Define the operation descriptor, typed arguments, text result, stable error, invocation context and required read access.
 2. Implement a bounded UTF-8 read with explicit read roots and no implicit access to the working directory.
@@ -22,14 +22,18 @@
 
 ## 0.1 · Common runtime
 
-- [ ] Deliver the first operation and its adapter parity tests.
-- [ ] Add `eval`, `guide`, `api`, `call`, explicit grants and machine-readable diagnostics.
-- [ ] Implement all 20 [catalog operations](specification.md#operation-catalog) in six modules. Review every schema and permission.
-- [ ] Provide runnable filesystem and build examples. Add a task that creates a JSON report in a temporary directory.
-- [ ] Exercise the same scripts in all three OS jobs. Record CPU, binary size, startup and runtime dependencies.
-- [ ] Confirm an agent can discover and execute a task offline using just the binary and the task description.
+- [x] Deliver the first operation and its adapter parity tests.
+- [x] Add `eval`, `guide`, `api`, `call`, explicit grants and machine-readable diagnostics.
+- [x] Implement all 20 [catalog operations](specification.md#operation-catalog) in six modules. Review every schema and permission.
+- [x] Provide runnable filesystem and build examples. Add a task that creates a JSON report in a temporary directory.
+- [x] Exercise the same scripts in all three OS jobs. Record CPU, binary size, startup and runtime dependencies.
+- [x] Confirm an agent can discover and execute a task offline using just the binary and the task description.
 
 **Exit criterion:** the documented examples pass from a clean checkout and a standalone executable. Each operation has one handler, three adapters and tests for success, failure and access control where applicable.
+
+**Status:** passed on Linux x86-64, macOS ARM64 and Windows x86-64. [Verification details](verification-0.1.md) include binary measurements, dependency lists, the offline task and outstanding platform coverage.
+
+**Next work:** v0.2 filesystem operations. Start with deterministic tree traversal under an explicit read grant. Test denied roots, nested paths, symlink cycles, hidden files and Unicode ordering before adding glob filters or any destructive operations.
 
 ## 0.2–0.9 · Build out the standard library
 

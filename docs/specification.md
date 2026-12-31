@@ -1,13 +1,13 @@
 # Roverlang v0.1 specification
 
-**Draft contract.** The current starter implements `run`, `check`, `--help` and `--version`. Everything else below is proposed for v0.1 unless marked later. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the v0.1 common runtime. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
 | Command after `roverlang` | Behavior |
 | --- | --- |
 | `run <script.lua>` | Compile text source, then execute it in a fresh state |
-| `check <script.lua>` | Compile without running the script. Syntax only. Unknown globals and bad dynamic calls can still fail at runtime |
+| `check <script.lua> [--json]` | Compile without running the script. Syntax only. Unknown globals and bad dynamic calls can still fail at runtime |
 | `--version` or `-V` | Show the package version |
 | `--help` or `-h` | Show supported commands |
 | `eval <source>` | Evaluate text under the same policy as `run` |
@@ -20,7 +20,7 @@ Use exit status 0 for successful execution, 1 for compilation, runtime or operat
 
 ## First operation
 
-Proposed examples below assume the caller has explicitly granted read access to `./fixtures`. The grant belongs to the invocation, outside the script or JSON payload.
+The examples below assume the caller has explicitly granted read access to `./fixtures`. The grant belongs to the invocation, outside the script or JSON payload.
 
 ```lua
 local text = fs.read("fixtures/notes.txt")
@@ -85,11 +85,32 @@ The names in parentheses are also the structured argument keys. Optional argumen
 ## Portability rules
 
 - Resolve relative paths against the invocation directory. Preserve native case sensitivity. Do not silently replace unrepresentable bytes. Check authorization at resource access, including indirect links.
-- Validate argument types, required keys and unknown keys before effects. Refuse non-finite numbers, cycles, mixed-key Lua tables and numeric conversions that would silently lose precision. Specify Lua null and array markers before shipping JSON bindings.
+- Validate argument types, required keys and unknown keys before effects. Refuse non-finite numbers, cycles, mixed-key Lua tables and numeric conversions that would silently lose precision. Use the Lua markers below.
 - `options.args` is an ordered array of literal arguments. Avoid implicit shells. Use seconds for `timeout`. Keep stdout and stderr separate, drain both to EOF, and report truncation or limits explicitly. Preserve raw text whitespace.
 - A child that exits 7 returns `exit_code=7` in a completed process result. A launch failure raises `PROCESS_SPAWN_FAILED`. Record signals and timeouts explicitly. Do not infer success from empty output.
 - Grant no host effects by default. Scope reads and writes to roots, environment access to names and process execution to specific programs. No prompts during machine calls. A script cannot widen its grants.
 
-## Before freezing the contract
+## Grant grammar and adapter conventions
 
-Specify JSON markers, numeric bounds, size limits, timeout defaults, signal representation, grant flag grammar and platform-specific exceptions with fixtures. Add stable source locations to diagnostics where available. Advanced static validation and MCP transport are later milestones. A check cannot predict arbitrary side effects.
+Grants precede the command and may repeat. Values are literal, with no wildcard expansion by Roverlang. Relative file names start at the invocation directory, including names used by an external script. The CLI normalizes neither case nor aliases in grant comparisons.
+
+| Grant | Boundary |
+| --- | --- |
+| `--allow-read=DIR` | Read files and inspect entries in an existing root. Use `.` for the working directory |
+| `--allow-write=DIR` | Create or replace files and make subdirectories under an existing root. Does not grant read |
+| `--allow-env=NAME` | Read exactly this name. Missing values become JSON null and Lua `json.null` |
+| `--allow-exec=FILE` | Launch an existing trusted executable by path. No PATH search. Use an explicit `.exe` on Windows |
+
+Pass direct CLI arguments in the listed order. Strings are literal. Use JSON syntax for arrays, objects, booleans and generic JSON values. Direct string results are emitted without an added newline. Use `call` when the result type matters. The structured stdin limit is 16 MiB. `api --json` returns an array, and a single named operation returns one descriptor. `check FILE --json` returns a success envelope with `{"valid":true}` or an error. Human-mode script errors stay on stderr.
+
+A script can handle errors with `local ok, result = pcall(fs.read, path)`. On failure, inspect `result.code`, `result.operation`, `result.message` and the optional `result.path`. Inspect the descriptor's `errors` for operation-specific codes. Malformed JSON uses `INVALID_JSON` and bad argument types use `INVALID_ARGUMENT`.
+
+## Data and resource limits
+
+- JSON integers must fit signed 64 bits. Decimal and exponent forms use finite binary64. Object keys sort deterministically. In Lua, use `json.null` to preserve null, `json.array()` for an empty array, and `{}` for an empty object. Dense 1-based tables are arrays. Mixed keys, sparse lists, cycles and more than 64 table levels fail.
+- File reads, JSON reads and binary copies accept at most 8 MiB. Empty files and trailing whitespace survive unchanged. Overwrites stage a new file beside the old file, so existing permissions and hard links need not carry over. A new copy never overwrites by default.
+- Beneath a granted root, parent traversal components and link traversal are refused. `stat` and `exists` inspect a final link itself. A caller selecting a root must trust that root. Lexical `path.resolve` does no I/O but can reveal the invocation directory. Grants do not hide path strings from a script.
+- Process options accept `args` (array of strings), `env` (string map) and `timeout` (1–3600 whole seconds, default 30). The working directory is the invocation directory, stdin is closed, and environment inheritance is cleared. Captured streams are separately limited to 1 MiB of UTF-8. Oversize output fails explicitly. Results have `exit_code`, `signal` (Unix signal number where applicable), `timed_out`, `stdout` and `stderr`. Unavailable status fields are null.
+- A deadline stops the direct child. Descendants can outlive it. If inherited pipes remain open for more than two seconds after child exit, capture fails with `PROCESS_IO`. An executable grant trusts the program with host OS rights, its arguments and its environment. Keep program files outside writable roots.
+
+Use only trusted scripts. Process-tree containment, isolation for hostile scripts, global CPU and memory budgets, and advanced static analysis remain future work.
