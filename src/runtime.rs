@@ -6,7 +6,7 @@ use mlua::{
 };
 use serde_json::Value;
 use std::{
-    cell::Cell,
+    cell::{Cell, RefCell},
     io::Write,
     rc::Rc,
     time::{Duration, Instant},
@@ -147,6 +147,7 @@ fn install(
     ctx: Rc<Context>,
     ops: Vec<Operation>,
     budget: Rc<Budget>,
+    machine: bool,
 ) -> mlua::Result<()> {
     let marker = lua.create_table()?;
     marker.set("__metatable", false)?;
@@ -173,6 +174,7 @@ fn install(
         )
         .eval()?;
     let globals = lua.globals();
+    let audit = ctx.call.audit;
     let output = budget.clone();
     let tostring: Function = globals.get("tostring")?;
     globals.set(
@@ -196,6 +198,17 @@ fn install(
             line.push(b'\n');
             output.check(output.output.get() + line.len() > crate::limits::DATA)?;
             output.output.set(output.output.get() + line.len());
+            // Structured runs reserve stdout for one final envelope. Audit
+            // stderr is metadata-only, so suppress print in that combination.
+            if machine {
+                if audit {
+                    return Ok(());
+                }
+                return std::io::stderr()
+                    .lock()
+                    .write_all(&line)
+                    .map_err(mlua::Error::external);
+            }
             std::io::stdout()
                 .lock()
                 .write_all(&line)
@@ -251,6 +264,14 @@ fn install(
     Ok(())
 }
 
+/// Per-script data. None selects legacy text output. JSON null still
+/// requests a structured result and therefore differs from None.
+#[derive(Default)]
+pub struct Invocation<'a> {
+    pub args: &'a [String],
+    pub input: Option<Value>,
+}
+
 /// Compile text in a fresh VM. In check mode no callback is installed and no
 /// top-level code runs, even if the caller has supplied grants.
 pub fn execute(
@@ -259,7 +280,8 @@ pub fn execute(
     source: Vec<u8>,
     name: &str,
     run: bool,
-) -> Result<()> {
+    invocation: Invocation<'_>,
+) -> Result<Value> {
     if source.len() > crate::limits::DATA {
         return Err(limit());
     }
@@ -289,8 +311,52 @@ pub fn execute(
                 .at(name)
                 .in_op("check")
         })?;
+    let result = Rc::new(RefCell::new(None));
+    let machine = invocation.input.is_some();
     if run {
-        install(&lua, Rc::new(ctx), ops, budget.clone()).map_err(runtime)?;
+        install(&lua, Rc::new(ctx), ops, budget.clone(), machine).map_err(runtime)?;
+        let args = lua
+            .create_sequence_from(invocation.args.iter().map(String::as_str))
+            .map_err(runtime)?;
+        args.set(0, name).map_err(runtime)?;
+        lua.globals().set("arg", args).map_err(runtime)?;
+        if let Some(input) = invocation.input {
+            let api = lua.create_table().map_err(runtime)?;
+            let input = to_lua(&lua, input).map_err(runtime)?;
+            api.set(
+                "input",
+                lua.create_function(move |_, ()| Ok(input.clone()))
+                    .map_err(runtime)?,
+            )
+            .map_err(runtime)?;
+            let pending = result.clone();
+            // Snapshot at result time. Nothing is published until the script
+            // returns successfully, including the final budget check.
+            api.set(
+                "result",
+                lua.create_function(move |lua, v: LuaValue| {
+                    if pending.borrow().is_some() {
+                        return Err(mlua::Error::runtime("Result already set"));
+                    }
+                    let mut conversion = Conversion {
+                        nodes: crate::limits::NODES,
+                        bytes: crate::limits::FRAME,
+                    };
+                    let value = from_lua(
+                        v,
+                        &lua.named_registry_value("array")?,
+                        &mut vec![],
+                        &mut conversion,
+                    )
+                    .map_err(|_| mlua::Error::runtime("Invalid workflow result"))?;
+                    *pending.borrow_mut() = Some(value);
+                    Ok(())
+                })
+                .map_err(runtime)?,
+            )
+            .map_err(runtime)?;
+            lua.globals().set("rover", api).map_err(runtime)?;
+        }
         let fuel = budget.clone();
         lua.set_global_hook(
             mlua::HookTriggers::new().every_nth_instruction(1000),
@@ -306,5 +372,12 @@ pub fn execute(
             return Err(limit());
         }
     }
-    Ok(())
+    if machine {
+        result
+            .borrow_mut()
+            .take()
+            .ok_or_else(|| Failure::new("MISSING_RESULT", "Call rover.result once").in_op("run"))
+    } else {
+        Ok(Value::Null)
+    }
 }

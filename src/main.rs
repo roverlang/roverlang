@@ -21,7 +21,7 @@ const HELP: &str = "Roverlang — portable automation with embedded Lua
 Usage: roverlang [grants] [--audit] [--dry-run] <command>
   --audit              Log operation metadata on stderr
   --dry-run            Preview call only: fs.write, fs.copy, fs.move, json.write
-  run <file> | check <file> [--json] | eval <source>
+  run <file> [--json | --input-json <value or ->] [-- args...]\n  arg[1] is the first argument. In JSON mode use rover.input() and rover.result(value).\n  check <file> [--json] | eval <source>
   mcp                  Serve MCP tools over stdio
   guide | api [module|operation] [--json]
   <module> <operation> [arguments...]
@@ -82,11 +82,7 @@ fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()>
     Ok(())
 }
 
-fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str, preview: bool) -> Result<Value> {
-    let op = ops
-        .iter()
-        .find(|op| op.name == name)
-        .ok_or_else(|| Failure::new("UNKNOWN_OPERATION", "Unknown operation").in_op(name))?;
+fn json_input(input: &str, name: &str) -> Result<Value> {
     let mut buf = String::new();
     let input = if input == "-" {
         io::stdin()
@@ -100,7 +96,44 @@ fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str, preview: bool
     } else {
         input
     };
-    let args = roverlang::parse_json(input).map_err(|e| e.in_op(name))?;
+    roverlang::parse_json(input).map_err(|e| e.in_op(name))
+}
+
+/// Only flags before the separator belong to the host. A script argument
+/// that resembles a grant or output option is always literal data.
+fn workflow(ctx: Context, args: &[String]) -> Result<Value> {
+    let (path, rest) = args.split_first().ok_or_else(usage)?;
+    let (options, argv) = rest.split_at(rest.iter().position(|a| a == "--").unwrap_or(rest.len()));
+    let input = match options {
+        [] => None,
+        [flag] if flag == "--json" => Some(Value::Null),
+        [flag, data] if flag == "--input-json" => Some(json_input(data, "run")?),
+        _ => return Err(usage()),
+    };
+    let source = read_script(path).map_err(|_| {
+        Failure::new("SCRIPT_IO", "Cannot read script")
+            .at(path)
+            .in_op("run")
+    })?;
+    runtime::execute(
+        ctx,
+        registry(),
+        source,
+        path,
+        true,
+        runtime::Invocation {
+            args: argv.get(1..).unwrap_or_default(),
+            input,
+        },
+    )
+}
+
+fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str, preview: bool) -> Result<Value> {
+    let op = ops
+        .iter()
+        .find(|op| op.name == name)
+        .ok_or_else(|| Failure::new("UNKNOWN_OPERATION", "Unknown operation").in_op(name))?;
+    let args = json_input(input, name)?;
     let value = op.invoke(ctx, args)?;
     if preview {
         return Ok(json!({"dry_run":true,"operation":op.name,"effects":op.effects}));
@@ -125,7 +158,10 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
             line!("roverlang {}", env!("CARGO_PKG_VERSION"))
         }
         [flag] if flag == "--help" || flag == "-h" => line!("{HELP}"),
-        [action, source] if matches!(action.as_str(), "run" | "check" | "eval") => {
+        [action, rest @ ..] if action == "run" => {
+            workflow(ctx, rest)?;
+        }
+        [action, source] if matches!(action.as_str(), "check" | "eval") => {
             let (bytes, name) = if action == "eval" {
                 (source.as_bytes().to_vec(), "eval")
             } else {
@@ -138,7 +174,7 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
                     source.as_str(),
                 )
             };
-            runtime::execute(ctx, ops, bytes, name, action != "check")?;
+            runtime::execute(ctx, ops, bytes, name, action != "check", Default::default())?;
         }
         [action] if action == "guide" => {
             line!(
@@ -219,13 +255,15 @@ fn main() -> ExitCode {
         Ok(ctx)
     });
     // Machine transports must never print progress alongside their JSON.
-    let machine = command.first().is_some_and(|c| c == "call")
+    let machine = matches!(command,[action,_,flag,..] if action=="run" && matches!(flag.as_str(),"--json"|"--input-json"))
+        || command.first().is_some_and(|c| c == "call")
         || matches!(command, [action,_,flag] if action=="check" && flag=="--json");
     let json_error = machine
         || (command.first().is_some_and(|c| c == "api")
             && command.last().is_some_and(|f| f == "--json"));
     let result = if machine {
         ctx.and_then(|ctx| match command {
+            [action, rest @ ..] if action == "run" => workflow(ctx, rest),
             [action, _, _] if action == "check" => {
                 dispatch(ctx, &command[..2]).map(|_| json!({"valid":true}))
             }
