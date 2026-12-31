@@ -12,6 +12,8 @@ import tempfile
 import unittest
 
 EXE = str(Path(sys.argv.pop(1)).resolve())
+if os.name == "nt" and not EXE.endswith(".exe"):
+    EXE += ".exe"
 
 
 class Contract(unittest.TestCase):

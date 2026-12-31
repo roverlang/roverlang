@@ -1,0 +1,2721 @@
+{
+  "mcp_example": {
+    "id": 2,
+    "jsonrpc": "2.0",
+    "result": {
+      "content": [
+        {
+          "text": "{\"result\":\"1970-01-01T00:00:00Z\",\"success\":true}",
+          "type": "text"
+        }
+      ],
+      "isError": false,
+      "structuredContent": {
+        "result": "1970-01-01T00:00:00Z",
+        "success": true
+      }
+    }
+  },
+  "operations": [
+    {
+      "description": "Send an HTTP(S) request and return status, headers and UTF-8 body",
+      "dry_run": false,
+      "effects": "send request",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "HTTP_IO",
+        "HTTP_TIMEOUT",
+        "HTTP_REDIRECT",
+        "LIMIT_EXCEEDED",
+        "INVALID_UTF8"
+      ],
+      "example": {
+        "options": {
+          "method": "GET"
+        },
+        "url": "https://example.org/"
+      },
+      "input_schema": {
+        "$defs": {
+          "Method": {
+            "enum": [
+              "GET",
+              "HEAD",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "type": "string"
+          },
+          "Options": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "description": "UTF-8 payload for POST, PUT, PATCH or DELETE.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "headers": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "type": "object"
+              },
+              "max_bytes": {
+                "description": "Response bytes, 1\u20138388608 (default 8388608).",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "method": {
+                "$ref": "#/$defs/Method",
+                "description": "GET by default. Downloads accept only GET."
+              },
+              "timeout": {
+                "description": "Total timeout in seconds, 1\u2013300 (default 30).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "$ref": "#/$defs/Options"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "RequestArgs",
+        "type": "object"
+      },
+      "name": "http.request",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "status": {
+            "format": "uint16",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "headers",
+          "body"
+        ],
+        "title": "Reply",
+        "type": "object"
+      },
+      "parameters": [
+        "url",
+        "options"
+      ],
+      "permissions": [
+        "network.connect"
+      ]
+    },
+    {
+      "description": "Save a complete successful GET response as binary data",
+      "dry_run": false,
+      "effects": "send request and write file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "HTTP_IO",
+        "HTTP_TIMEOUT",
+        "HTTP_REDIRECT",
+        "HTTP_STATUS",
+        "LIMIT_EXCEEDED",
+        "FS_NOT_FOUND",
+        "FS_EXISTS",
+        "FS_IO"
+      ],
+      "example": {
+        "path": "file.bin",
+        "url": "https://example.org/file"
+      },
+      "input_schema": {
+        "$defs": {
+          "Method": {
+            "enum": [
+              "GET",
+              "HEAD",
+              "POST",
+              "PUT",
+              "PATCH",
+              "DELETE"
+            ],
+            "type": "string"
+          },
+          "Options": {
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "description": "UTF-8 payload for POST, PUT, PATCH or DELETE.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "headers": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "type": "object"
+              },
+              "max_bytes": {
+                "description": "Response bytes, 1\u20138388608 (default 8388608).",
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "method": {
+                "$ref": "#/$defs/Method",
+                "description": "GET by default. Downloads accept only GET."
+              },
+              "timeout": {
+                "description": "Total timeout in seconds, 1\u2013300 (default 30).",
+                "format": "uint32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "$ref": "#/$defs/Options"
+          },
+          "overwrite": {
+            "default": false,
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "path"
+        ],
+        "title": "DownloadArgs",
+        "type": "object"
+      },
+      "name": "http.download",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "url",
+        "path",
+        "options",
+        "overwrite"
+      ],
+      "permissions": [
+        "network.connect",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Match regular files relative to root (default .) with / and **",
+      "dry_run": false,
+      "effects": "read tree",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "INVALID_UTF8",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "pattern": "**/*.rs",
+        "root": "src"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "root": {
+            "default": ".",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "title": "Glob",
+        "type": "object"
+      },
+      "name": "fs.glob",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "type": "string"
+        },
+        "title": "Array_of_string",
+        "type": "array"
+      },
+      "parameters": [
+        "pattern",
+        "root"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Create an exclusive temporary file in a directory and return its path",
+      "dry_run": false,
+      "effects": "create file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "FS_EXISTS"
+      ],
+      "example": {
+        "path": "."
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.temp_file",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Create a unique temporary directory and return its path",
+      "dry_run": false,
+      "effects": "create directory",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "FS_EXISTS"
+      ],
+      "example": {
+        "path": "."
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.temp_dir",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Rename a file or directory without replacing the destination",
+      "dry_run": true,
+      "effects": "move entry",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "FS_EXISTS"
+      ],
+      "example": {
+        "destination": "new.txt",
+        "source": "old.txt"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "Move",
+        "type": "object"
+      },
+      "name": "fs.move",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "parameters": [
+        "source",
+        "destination"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.delete",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Delete a regular file or empty directory. Recursive removal requires true",
+      "dry_run": false,
+      "effects": "delete entries",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "INVALID_UTF8",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "path": "old.txt"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "recursive": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "Remove",
+        "type": "object"
+      },
+      "name": "fs.remove",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "parameters": [
+        "path",
+        "recursive"
+      ],
+      "permissions": [
+        "filesystem.delete"
+      ]
+    },
+    {
+      "description": "Sorted relative files and directories without following links",
+      "dry_run": false,
+      "effects": "read tree",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "INVALID_UTF8",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "path": "."
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.walk",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "type": "string"
+        },
+        "title": "Array_of_string",
+        "type": "array"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Read a UTF-8 file verbatim (up to 8 MiB)",
+      "dry_run": false,
+      "effects": "read file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "INVALID_UTF8",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "path": "notes.txt"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.read",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Write UTF-8 text, overwrite defaults to false",
+      "dry_run": true,
+      "effects": "write file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "FS_EXISTS"
+      ],
+      "example": {
+        "path": "notes.txt",
+        "text": "hello"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "overwrite": {
+            "default": false,
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "text"
+        ],
+        "title": "WriteArgs",
+        "type": "object"
+      },
+      "name": "fs.write",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "path",
+        "text",
+        "overwrite"
+      ],
+      "permissions": [
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Copy a regular file up to 8 MiB, overwrite defaults to false",
+      "dry_run": true,
+      "effects": "read and write files",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "FS_EXISTS",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "destination": "backup.txt",
+        "source": "notes.txt"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "overwrite": {
+            "default": false,
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "CopyArgs",
+        "type": "object"
+      },
+      "name": "fs.copy",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "source",
+        "destination",
+        "overwrite"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Check entry existence without following a final link",
+      "dry_run": false,
+      "effects": "read metadata",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_IO"
+      ],
+      "example": {
+        "path": "notes.txt"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.exists",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Create directory and parents",
+      "dry_run": false,
+      "effects": "create directories",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "FS_EXISTS"
+      ],
+      "example": {
+        "path": "build/reports"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.mkdirs",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "List up to 100000 immediate names in UTF-8 byte order",
+      "dry_run": false,
+      "effects": "read directory",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "INVALID_UTF8",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "path": "."
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.list",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "type": "string"
+        },
+        "title": "Array_of_string",
+        "type": "array"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Report kind and file size in bytes",
+      "dry_run": false,
+      "effects": "read metadata",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO"
+      ],
+      "example": {
+        "path": "notes.txt"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "fs.stat",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "size": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "Stat",
+        "type": "object"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Join an array of parts using native separators",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT"
+      ],
+      "example": {
+        "parts": [
+          "build",
+          "report.json"
+        ]
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "Parts",
+        "type": "object"
+      },
+      "name": "path.join",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "parts"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Resolve an absolute path without filesystem probes",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_UTF8"
+      ],
+      "example": {
+        "path": "."
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "path.resolve",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Return the final component",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT"
+      ],
+      "example": {
+        "path": "src/main.rs"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "path.basename",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Return the extension without a dot",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT"
+      ],
+      "example": {
+        "path": "main.rs"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "path.extension",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Encode a value with sorted object keys",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "value": {
+          "example": true
+        }
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "value": true
+        },
+        "required": [
+          "value"
+        ],
+        "title": "JsonValue",
+        "type": "object"
+      },
+      "name": "json.encode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "value"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Decode JSON text",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_JSON",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "text": "[1,2]"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "name": "json.decode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "AnyValue"
+      },
+      "parameters": [
+        "text"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Decode a UTF-8 JSON file",
+      "dry_run": false,
+      "effects": "read file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "LIMIT_EXCEEDED",
+        "INVALID_UTF8",
+        "INVALID_JSON"
+      ],
+      "example": {
+        "path": "report.json"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "json.read",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "AnyValue"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Write compact JSON, overwrite defaults to false",
+      "dry_run": true,
+      "effects": "write file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_IO",
+        "FS_EXISTS",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "path": "report.json",
+        "value": {
+          "ok": true
+        }
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "overwrite": {
+            "default": false,
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "value": true
+        },
+        "required": [
+          "path",
+          "value"
+        ],
+        "title": "WriteJson",
+        "type": "object"
+      },
+      "name": "json.write",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "path",
+        "value",
+        "overwrite"
+      ],
+      "permissions": [
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Operating system of this binary",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT"
+      ],
+      "example": {},
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "title": "Empty",
+        "type": "object"
+      },
+      "name": "system.os",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [],
+      "permissions": []
+    },
+    {
+      "description": "CPU architecture of this binary",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT"
+      ],
+      "example": {},
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "title": "Empty",
+        "type": "object"
+      },
+      "name": "system.arch",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [],
+      "permissions": []
+    },
+    {
+      "description": "Absolute invocation directory",
+      "dry_run": false,
+      "effects": "read working directory",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "INVALID_UTF8"
+      ],
+      "example": {},
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "title": "Empty",
+        "type": "object"
+      },
+      "name": "system.cwd",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Read an explicitly granted variable or return null",
+      "dry_run": false,
+      "effects": "read environment",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "INVALID_UTF8"
+      ],
+      "example": {
+        "name": "HOME"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Env",
+        "type": "object"
+      },
+      "name": "env.get",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Nullable_string",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "parameters": [
+        "name"
+      ],
+      "permissions": [
+        "environment.read"
+      ]
+    },
+    {
+      "description": "Run an approved file with literal args, explicit env, timeout in seconds and optional live stderr events",
+      "dry_run": false,
+      "effects": "launch child",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "PROCESS_IO",
+        "PROCESS_SPAWN_FAILED",
+        "INVALID_UTF8",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "options": {
+          "args": [
+            "--version"
+          ],
+          "timeout": 5
+        },
+        "program": "./tool"
+      },
+      "input_schema": {
+        "$defs": {
+          "Options": {
+            "additionalProperties": false,
+            "properties": {
+              "args": {
+                "default": [],
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "env": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "default": {},
+                "type": "object"
+              },
+              "stream": {
+                "default": false,
+                "description": "Emit UTF-8 chunks as process.output JSON lines on Roverlang stderr.",
+                "type": "boolean"
+              },
+              "timeout": {
+                "default": 30,
+                "format": "uint32",
+                "maximum": 3600,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "options": {
+            "$ref": "#/$defs/Options"
+          },
+          "program": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "program",
+          "options"
+        ],
+        "title": "RunArgs",
+        "type": "object"
+      },
+      "name": "process.run",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "exit_code": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "signal": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stderr": {
+            "type": "string"
+          },
+          "stdout": {
+            "type": "string"
+          },
+          "timed_out": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stdout",
+          "stderr",
+          "timed_out"
+        ],
+        "title": "Outcome",
+        "type": "object"
+      },
+      "parameters": [
+        "program",
+        "options"
+      ],
+      "permissions": [
+        "process.execute"
+      ]
+    },
+    {
+      "description": "Parse rectangular CSV into rows of strings, including any header",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_CSV",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "text": "name,count\nRover,2\n"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "name": "csv.decode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": "Array_of_Array_of_string",
+        "type": "array"
+      },
+      "parameters": [
+        "text"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Encode rectangular rows of strings with LF record endings",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_CSV",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "rows": [
+          [
+            "name",
+            "count"
+          ],
+          [
+            "Rover",
+            "2"
+          ]
+        ]
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "Rows",
+        "type": "object"
+      },
+      "name": "csv.encode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "rows"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Read one YAML document with unique string keys",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_YAML",
+        "UNREPRESENTABLE",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "text": "name: Rover\nactive: true"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "name": "yaml.decode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "AnyValue"
+      },
+      "parameters": [
+        "text"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Write portable data as deterministic flow-style YAML",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "UNREPRESENTABLE",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "value": {
+          "name": "Rover"
+        }
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "value": true
+        },
+        "required": [
+          "value"
+        ],
+        "title": "JsonValue",
+        "type": "object"
+      },
+      "name": "yaml.encode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "value"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Read TOML tables without native datetimes or nonfinite numbers",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_TOML",
+        "UNREPRESENTABLE",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "text": "name = \"Rover\""
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "name": "toml.decode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "AnyValue"
+      },
+      "parameters": [
+        "text"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Write a TOML document from a null-free object",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "UNREPRESENTABLE",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "value": {
+          "name": "Rover"
+        }
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "value": true
+        },
+        "required": [
+          "value"
+        ],
+        "title": "JsonValue",
+        "type": "object"
+      },
+      "name": "toml.encode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "value"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Test for a Unicode regular expression match",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_REGEX",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "pattern": "^a",
+        "text": "abc"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern",
+          "text"
+        ],
+        "title": "Search",
+        "type": "object"
+      },
+      "name": "regex.is_match",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "parameters": [
+        "pattern",
+        "text"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Collect nonoverlapping full matches in order",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_REGEX",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "pattern": "[0-9]+",
+        "text": "v1.2"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern",
+          "text"
+        ],
+        "title": "Search",
+        "type": "object"
+      },
+      "name": "regex.find_all",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "type": "string"
+        },
+        "title": "Array_of_string",
+        "type": "array"
+      },
+      "parameters": [
+        "pattern",
+        "text"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Replace all matches with literal text, including dollar signs",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_REGEX",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "pattern": "[0-9]+",
+        "replacement": "?",
+        "text": "id=42"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "pattern": {
+            "type": "string"
+          },
+          "replacement": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern",
+          "text",
+          "replacement"
+        ],
+        "title": "Replace",
+        "type": "object"
+      },
+      "name": "regex.replace",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "pattern",
+        "text",
+        "replacement"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Encode UTF-8 text as base64 or hex",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "format": "base64",
+        "text": "abc"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "base64",
+              "hex"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "format"
+        ],
+        "title": "Codec",
+        "type": "object"
+      },
+      "name": "encoding.encode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "text",
+        "format"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Decode base64 or hex into strict UTF-8 text",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_ENCODING",
+        "INVALID_UTF8",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "format": "base64",
+        "text": "YWJj"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "base64",
+              "hex"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "format"
+        ],
+        "title": "Codec",
+        "type": "object"
+      },
+      "name": "encoding.decode",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "text",
+        "format"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Convert an RFC 3339 timestamp to Unix milliseconds",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_TIME"
+      ],
+      "example": {
+        "text": "1970-01-01T00:00:00Z"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "name": "time.parse",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "int64",
+        "title": "int64",
+        "type": "integer"
+      },
+      "parameters": [
+        "text"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Format Unix milliseconds as RFC 3339 in UTC",
+      "dry_run": false,
+      "effects": "none",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "INVALID_TIME"
+      ],
+      "example": {
+        "milliseconds": 0
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "milliseconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "milliseconds"
+        ],
+        "title": "Timestamp",
+        "type": "object"
+      },
+      "name": "time.format",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "milliseconds"
+      ],
+      "permissions": []
+    },
+    {
+      "description": "Read current Unix milliseconds from the wall clock",
+      "dry_run": false,
+      "effects": "read clock",
+      "errors": [
+        "INVALID_ARGUMENT"
+      ],
+      "example": {},
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "title": "Empty",
+        "type": "object"
+      },
+      "name": "time.now",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "int64",
+        "title": "int64",
+        "type": "integer"
+      },
+      "parameters": [],
+      "permissions": []
+    },
+    {
+      "description": "Stream a regular file and return lowercase SHA-256 hex",
+      "dry_run": false,
+      "effects": "read file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_IO",
+        "FS_NOT_FOUND"
+      ],
+      "example": {
+        "path": "artifact.zip"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "PathArg",
+        "type": "object"
+      },
+      "name": "hash.sha256",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "string",
+        "type": "string"
+      },
+      "parameters": [
+        "path"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Return true for a matching SHA-256 or fail on mismatch",
+      "dry_run": false,
+      "effects": "read file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_IO",
+        "FS_NOT_FOUND",
+        "CHECKSUM_MISMATCH"
+      ],
+      "example": {
+        "path": "abc.txt",
+        "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha256"
+        ],
+        "title": "Verify",
+        "type": "object"
+      },
+      "name": "hash.verify",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "boolean",
+        "type": "boolean"
+      },
+      "parameters": [
+        "path",
+        "sha256"
+      ],
+      "permissions": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "description": "Compress a file to a new GZIP file and return bytes written",
+      "dry_run": false,
+      "effects": "read file and create file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_EXISTS",
+        "FS_IO",
+        "INVALID_UTF8",
+        "INVALID_ARCHIVE",
+        "UNSAFE_ENTRY",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "destination": "report.csv.gz",
+        "source": "report.csv"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "Create",
+        "type": "object"
+      },
+      "name": "gzip.compress",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "source",
+        "destination"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Inflate one verified GZIP member to a new file and return bytes written",
+      "dry_run": false,
+      "effects": "read file and create file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_EXISTS",
+        "FS_IO",
+        "INVALID_ARCHIVE",
+        "UNSAFE_ENTRY",
+        "LIMIT_EXCEEDED",
+        "CHECKSUM_MISMATCH"
+      ],
+      "example": {
+        "destination": "report.csv",
+        "source": "report.csv.gz"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "sha256": {
+            "description": "Optional SHA-256 of the entire input file, in hexadecimal.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "Extract",
+        "type": "object"
+      },
+      "name": "gzip.decompress",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "source",
+        "destination",
+        "sha256"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Archive the contents of a directory to a new file and return bytes written",
+      "dry_run": false,
+      "effects": "read tree and create file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_EXISTS",
+        "FS_IO",
+        "INVALID_UTF8",
+        "INVALID_ARCHIVE",
+        "UNSAFE_ENTRY",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "destination": "artifact.zip",
+        "source": "src"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "Create",
+        "type": "object"
+      },
+      "name": "zip.create",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "source",
+        "destination"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Extract into a new directory and return total file bytes",
+      "dry_run": false,
+      "effects": "read archive and create tree",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_EXISTS",
+        "FS_IO",
+        "INVALID_ARCHIVE",
+        "UNSAFE_ENTRY",
+        "LIMIT_EXCEEDED",
+        "CHECKSUM_MISMATCH"
+      ],
+      "example": {
+        "destination": "unpacked",
+        "source": "artifact.zip"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "sha256": {
+            "description": "Optional SHA-256 of the entire input file, in hexadecimal.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "Extract",
+        "type": "object"
+      },
+      "name": "zip.extract",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "source",
+        "destination",
+        "sha256"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Archive the contents of a directory to a new file and return bytes written",
+      "dry_run": false,
+      "effects": "read tree and create file",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_EXISTS",
+        "FS_IO",
+        "INVALID_UTF8",
+        "INVALID_ARCHIVE",
+        "UNSAFE_ENTRY",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "destination": "artifact.tar",
+        "source": "src"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "Create",
+        "type": "object"
+      },
+      "name": "tar.create",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "source",
+        "destination"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Extract into a new directory and return total file bytes",
+      "dry_run": false,
+      "effects": "read archive and create tree",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "FS_NOT_FOUND",
+        "FS_EXISTS",
+        "FS_IO",
+        "INVALID_ARCHIVE",
+        "UNSAFE_ENTRY",
+        "LIMIT_EXCEEDED",
+        "CHECKSUM_MISMATCH"
+      ],
+      "example": {
+        "destination": "unpacked",
+        "source": "artifact.tar"
+      },
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "sha256": {
+            "description": "Optional SHA-256 of the entire input file, in hexadecimal.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "destination"
+        ],
+        "title": "Extract",
+        "type": "object"
+      },
+      "name": "tar.extract",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "source",
+        "destination",
+        "sha256"
+      ],
+      "permissions": [
+        "filesystem.read",
+        "filesystem.write"
+      ]
+    },
+    {
+      "description": "Read rows as objects using positional ? parameters",
+      "dry_run": false,
+      "effects": "read database",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "DB_NOT_FOUND",
+        "DB_IO",
+        "DB_BUSY",
+        "DB_FORMAT",
+        "DB_SQL",
+        "DB_CONSTRAINT",
+        "LIMIT_EXCEEDED",
+        "UNREPRESENTABLE"
+      ],
+      "example": {
+        "params": [
+          1
+        ],
+        "path": "tasks.db",
+        "sql": "SELECT id, name FROM tasks WHERE id = ?"
+      },
+      "input_schema": {
+        "$defs": {
+          "Parameter": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "format": "int64",
+                "type": "integer"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "params": {
+            "items": {
+              "$ref": "#/$defs/Parameter"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sql"
+        ],
+        "title": "Request",
+        "type": "object"
+      },
+      "name": "sqlite.query",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Array_of_Map_of_AnyValue",
+        "type": "array"
+      },
+      "parameters": [
+        "path",
+        "sql",
+        "params"
+      ],
+      "permissions": [
+        "database.read"
+      ]
+    },
+    {
+      "description": "Commit one mutation and return the change count",
+      "dry_run": false,
+      "effects": "create or modify database",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "DB_IO",
+        "DB_BUSY",
+        "DB_FORMAT",
+        "DB_SQL",
+        "DB_CONSTRAINT",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "params": [
+          "build"
+        ],
+        "path": "tasks.db",
+        "sql": "INSERT INTO tasks(name) VALUES (?)"
+      },
+      "input_schema": {
+        "$defs": {
+          "Parameter": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "format": "int64",
+                "type": "integer"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "params": {
+            "items": {
+              "$ref": "#/$defs/Parameter"
+            },
+            "type": "array"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sql": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sql"
+        ],
+        "title": "Request",
+        "type": "object"
+      },
+      "name": "sqlite.execute",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "format": "uint64",
+        "minimum": 0,
+        "title": "uint64",
+        "type": "integer"
+      },
+      "parameters": [
+        "path",
+        "sql",
+        "params"
+      ],
+      "permissions": [
+        "database.read",
+        "database.write"
+      ]
+    },
+    {
+      "description": "Commit ordered mutations together and return change counts",
+      "dry_run": false,
+      "effects": "create or modify database atomically",
+      "errors": [
+        "INVALID_ARGUMENT",
+        "PERMISSION_DENIED",
+        "DB_IO",
+        "DB_BUSY",
+        "DB_FORMAT",
+        "DB_SQL",
+        "DB_CONSTRAINT",
+        "LIMIT_EXCEEDED"
+      ],
+      "example": {
+        "path": "tasks.db",
+        "statements": [
+          {
+            "sql": "CREATE TABLE tasks(id INTEGER PRIMARY KEY, name TEXT UNIQUE)"
+          },
+          {
+            "params": [
+              "test"
+            ],
+            "sql": "INSERT INTO tasks(name) VALUES (?)"
+          }
+        ]
+      },
+      "input_schema": {
+        "$defs": {
+          "Command": {
+            "additionalProperties": false,
+            "properties": {
+              "params": {
+                "items": {
+                  "$ref": "#/$defs/Parameter"
+                },
+                "type": "array"
+              },
+              "sql": {
+                "description": "Exactly one statement. Use an anonymous ? for each parameter.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "sql"
+            ],
+            "type": "object"
+          },
+          "Parameter": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "format": "int64",
+                "type": "integer"
+              },
+              {
+                "format": "double",
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "statements": {
+            "description": "Ordered mutations. An error rolls back every earlier statement.",
+            "items": {
+              "$ref": "#/$defs/Command"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "path",
+          "statements"
+        ],
+        "title": "Batch",
+        "type": "object"
+      },
+      "name": "sqlite.transaction",
+      "output_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "items": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "title": "Array_of_uint64",
+        "type": "array"
+      },
+      "parameters": [
+        "path",
+        "statements"
+      ],
+      "permissions": [
+        "database.read",
+        "database.write"
+      ]
+    }
+  ],
+  "schema_version": 1
+}

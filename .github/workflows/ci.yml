@@ -13,14 +13,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - {os: ubuntu-24.04, arch: x86_64}
+          - {os: ubuntu-24.04-arm, arch: arm64}
+          - {os: macos-15, arch: arm64}
+          - {os: macos-15-intel, arch: x86_64}
+          - {os: windows-2025, arch: x86_64}
+          - {os: windows-11-arm, arch: arm64}
+    env:
+      EXPECTED_ARCH: ${{ matrix.arch }}
     runs-on: ${{ matrix.os }}
     # Leave room for cold builds of bundled Lua, TLS and SQLite on Windows.
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: matrix.os == 'windows-11-arm'
+        run: rustup set default-host aarch64-pc-windows-msvc
       - run: rustup default stable
       - run: rustup component add rustfmt clippy
       - run: rustc -vV
@@ -35,5 +45,7 @@ jobs:
         run: python3 scripts/sqlite_isolated.py
       - name: Verify release candidate budgets, audit and dry runs
         run: python3 scripts/hardening.py
+      - run: python3 scripts/regressions.py target/release/roverlang
+      - run: python3 scripts/contract.py
       - name: Replay RoverBench fixtures and capture measurements
         run: python3 scripts/roverbench.py
