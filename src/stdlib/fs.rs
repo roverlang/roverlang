@@ -73,7 +73,7 @@ pub(super) struct CopyArgs {
 
 /// New destinations use exclusive creation. Overwrites stage a new file beside
 /// the target so a failed write cannot truncate the original or its hard links.
-fn store(
+pub(super) fn store(
     ctx: &Context,
     path: &str,
     data: &[u8],

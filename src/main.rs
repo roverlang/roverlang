@@ -16,7 +16,7 @@ Usage: roverlang [grants] <command>
   call <module.operation> --json <object or ->
   --help | --version
 
-Grants (repeatable): --allow-read=DIR --allow-write=DIR --allow-delete=DIR --allow-env=NAME --allow-exec=FILE
+Grants (repeatable): --allow-read=DIR --allow-write=DIR --allow-delete=DIR --allow-env=NAME --allow-exec=FILE --allow-net=ORIGIN
 Use trusted scripts only. Check validates syntax without executing.";
 
 fn usage() -> Failure {

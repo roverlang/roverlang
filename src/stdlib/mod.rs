@@ -1,6 +1,7 @@
 mod changes;
 mod data;
 mod fs;
+mod http;
 mod path;
 mod process;
 mod tree;
@@ -30,6 +31,42 @@ struct Empty {}
 /// and handler. The compiler infers input/output schemas from the last field.
 pub(super) fn operations() -> Vec<Operation> {
     vec![
+        define(
+            "http.request",
+            "Send an HTTP(S) request and return status, headers and UTF-8 body",
+            &["url", "options"],
+            (&["network.connect"], "send request"),
+            &[
+                "HTTP_IO",
+                "HTTP_TIMEOUT",
+                "HTTP_REDIRECT",
+                "LIMIT_EXCEEDED",
+                "INVALID_UTF8",
+            ],
+            json!({"url":"https://example.org/","options":{"method":"GET"}}),
+            http::request,
+        ),
+        define(
+            "http.download",
+            "Save a complete successful GET response as binary data",
+            &["url", "path", "options", "overwrite"],
+            (
+                &["network.connect", "filesystem.write"],
+                "send request and write file",
+            ),
+            &[
+                "HTTP_IO",
+                "HTTP_TIMEOUT",
+                "HTTP_REDIRECT",
+                "HTTP_STATUS",
+                "LIMIT_EXCEEDED",
+                "FS_NOT_FOUND",
+                "FS_EXISTS",
+                "FS_IO",
+            ],
+            json!({"url":"https://example.org/file","path":"file.bin"}),
+            http::download,
+        ),
         define(
             "fs.glob",
             "Match regular files relative to root (default .) with / and **",

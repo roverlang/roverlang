@@ -17,6 +17,7 @@ pub struct Context {
     writes: Vec<Root>,
     deletes: Vec<Root>,
     pub(crate) variables: Vec<String>,
+    pub(crate) origins: Vec<url::Origin>,
     pub(crate) programs: Vec<PathBuf>,
 }
 
@@ -37,6 +38,7 @@ impl Context {
             deletes: vec![],
             variables: vec![],
             programs: vec![],
+            origins: vec![],
         })
     }
 
@@ -47,6 +49,22 @@ impl Context {
             return Err(Failure::invalid("Empty grant"));
         }
         match flag {
+            "--allow-net" => {
+                let url = network_url(value)?;
+                // A path on a grant could imply narrower authority than we enforce.
+                let authority = value.split_once("://").unwrap().1;
+                if authority
+                    .strip_suffix('/')
+                    .unwrap_or(authority)
+                    .contains('/')
+                    || url.query().is_some()
+                {
+                    return Err(Failure::invalid(
+                        "Expected an HTTP(S) origin without a path",
+                    ));
+                }
+                self.origins.push(url.origin());
+            }
             "--allow-env" if !value.contains('=') => self.variables.push(value.to_owned()),
             "--allow-exec" => {
                 let path = self.cwd.join(value);
@@ -139,4 +157,29 @@ pub(crate) fn is_link(meta: &cap_std::fs::Metadata) -> bool {
     {
         meta.is_symlink()
     }
+}
+
+/// Use the same parser for grants and requests. Compare origins after port,
+/// host and IDNA normalization and send only the normalized URL to transport.
+pub(crate) fn network_url(raw: &str) -> Result<url::Url> {
+    let invalid =
+        || Failure::invalid("Expected an absolute HTTP(S) URL without credentials or fragment");
+    let (scheme, rest) = raw.split_once("://").ok_or_else(invalid)?;
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
+        || rest.starts_with('/')
+        || raw.contains('\\')
+        || raw.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err(invalid());
+    }
+    let url = url::Url::parse(raw).map_err(|_| invalid())?;
+    if !matches!(url.scheme(), "http" | "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+        || url.port() == Some(0)
+    {
+        return Err(invalid());
+    }
+    Ok(url)
 }

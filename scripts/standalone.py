@@ -2,6 +2,7 @@
 
 Python is the external verifier only. No part of Roverlang loads this script.
 """
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import shutil
 import statistics
 import subprocess
 import tempfile
+from threading import Thread
 import time
 
 REPO = Path(__file__).resolve().parents[1]
@@ -38,6 +40,21 @@ def imports(binary):
     assert "liblua" not in libraries and "lua5" not in libraries, report
     if os.name == "nt":
         assert "vcruntime" not in report.lower(), report
+
+
+class Fixture(BaseHTTPRequestHandler):
+    """Serve only fixed test bytes, never the contents of the checkout."""
+
+    def do_GET(self):
+        items = {"/manifest.json": b'{"bytes":3}', "/artifact.bin": bytes([0, 128, 255])}
+        data = items.get(self.path, b"")
+        self.send_response(200 if data else 404)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
 
 
 def verify(work):
@@ -92,6 +109,23 @@ def verify(work):
     assert not run("check", "process.lua")
     version = run("--allow-env=ROVER_EXE", f"--allow-exec={binary}", "run", "process.lua")
     assert version.strip() == run("--version").strip()
+
+    # The verifier supplies a loopback service. No Internet access is needed.
+    shutil.copy2(REPO / "examples/http.lua", work)
+    assert not run("check", "http.lua")
+    with HTTPServer(("127.0.0.1", 0), Fixture) as server:
+        origin = f"http://127.0.0.1:{server.server_port}"
+        env["ROVER_ORIGIN"] = origin
+        worker = Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            result = run("--allow-env=ROVER_ORIGIN", f"--allow-net={origin}",
+                         "--allow-write=.", "run", "http.lua")
+            assert result.strip() == "3"
+            assert (work / "artifact.bin").read_bytes() == bytes([0, 128, 255])
+        finally:
+            server.shutdown()
+            worker.join()
 
     # These warm starts include process creation and an empty Lua execution.
     samples = []
