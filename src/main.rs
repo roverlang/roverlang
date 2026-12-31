@@ -11,6 +11,7 @@ const HELP: &str = "Roverlang — portable automation with embedded Lua
 
 Usage: roverlang [grants] <command>
   run <file> | check <file> [--json] | eval <source>
+  mcp                  Serve MCP tools over stdio
   guide | api [module|operation] [--json]
   <module> <operation> [arguments...]
   call <module.operation> --json <object or ->
@@ -95,6 +96,7 @@ fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str) -> Result<Val
 fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
     let ops = registry();
     match args {
+        [action] if action == "mcp" => roverlang::mcp::serve(ctx, ops)?,
         [flag] if flag == "--version" || flag == "-V" => {
             println!("roverlang {}", env!("CARGO_PKG_VERSION"))
         }

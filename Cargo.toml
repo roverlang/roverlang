@@ -1,6 +1,6 @@
 [package]
 name = "roverlang"
-version = "0.7.0-alpha.1"
+version = "0.8.0-alpha.1"
 edition = "2024"
 license = "BSD-3-Clause"
 repository = "https://github.com/urban233/roverlang"

@@ -1,4 +1,5 @@
 //! Shared execution contract. Adapters only translate values and render outcomes.
+pub mod mcp;
 mod permissions;
 mod registry;
 pub mod runtime;

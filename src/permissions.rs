@@ -4,6 +4,10 @@ use crate::{Failure, Result};
 use cap_fs_ext::DirExt;
 use cap_std::{ambient_authority, fs::Dir};
 use std::path::{Component, Path, PathBuf};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
 
 struct Root {
     path: PathBuf,
@@ -12,6 +16,8 @@ struct Root {
 
 /// Directory handles pin the selected roots for the lifetime of an invocation.
 pub struct Context {
+    // A worker replaces only this token between calls. Grants remain pinned.
+    pub(crate) cancellation: Arc<AtomicBool>,
     pub(crate) cwd: PathBuf,
     db_reads: Vec<PathBuf>,
     db_writes: Vec<PathBuf>,
@@ -35,6 +41,7 @@ impl Context {
             .map_err(|_| Failure::new("FS_IO", "Cannot determine working directory"))?;
         Ok(Self {
             cwd,
+            cancellation: Arc::default(),
             db_reads: vec![],
             db_writes: vec![],
             reads: vec![],
@@ -44,6 +51,17 @@ impl Context {
             programs: vec![],
             origins: vec![],
         })
+    }
+
+    pub(crate) fn cancelled(&self) -> bool {
+        self.cancellation.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn checkpoint(&self) -> Result<()> {
+        if self.cancelled() {
+            return Err(Failure::new("CANCELLED", "Operation cancelled"));
+        }
+        Ok(())
     }
 
     /// Parse one trusted host grant. Repeating a flag accumulates authority

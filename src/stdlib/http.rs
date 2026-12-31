@@ -154,6 +154,7 @@ fn send(ctx: &Context, raw: &str, options: &Options, tls: TlsConfig) -> Result<R
     let headers = headers(&options.headers)?;
     let deadline = Instant::now() + Duration::from_secs(timeout.into());
     for hop in 0..=5 {
+        ctx.checkpoint()?;
         let remaining = deadline
             .checked_duration_since(Instant::now())
             .ok_or_else(|| Failure::new("HTTP_TIMEOUT", "HTTP deadline exceeded"))?;

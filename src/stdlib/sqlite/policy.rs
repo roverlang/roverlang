@@ -108,12 +108,13 @@ pub(super) fn open(ctx: &Context, raw: &str, write: bool) -> Result<Connection> 
     }
     // Count work across the whole operation, including queries returning few
     // rows after a costly recursive CTE. This is not a wall-clock deadline.
+    let cancelled = ctx.cancellation.clone();
     let mut ticks = 0;
     conn.progress_handler(
         1000,
         Some(move || {
             ticks += 1;
-            ticks > 10_000
+            ticks > 10_000 || cancelled.load(std::sync::atomic::Ordering::Acquire)
         }),
     )
     .map_err(db_error)?;

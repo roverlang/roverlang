@@ -154,6 +154,7 @@ pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
     // Closing a Windows job should also clean up on early returns.
     #[cfg(windows)]
     group.kill_on_drop(true);
+    ctx.checkpoint()?;
     let mut child = group
         .spawn()
         .map_err(|_| Failure::new("PROCESS_SPAWN_FAILED", "Could not launch program"))?;
@@ -175,7 +176,7 @@ pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
             let _ = child.kill();
             break (status, false);
         }
-        if Instant::now() >= deadline {
+        if ctx.cancelled() || Instant::now() >= deadline {
             child.kill().map_err(|_| io_failure())?;
             break (child.inner().wait().map_err(|_| io_failure())?, true);
         }
@@ -191,6 +192,7 @@ pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
             .map_err(|_| io_failure())?;
         streams[index] = text;
     }
+    ctx.checkpoint()?;
     let [stdout, stderr] = streams;
     #[cfg(unix)]
     let signal = std::os::unix::process::ExitStatusExt::signal(&status);

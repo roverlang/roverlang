@@ -110,6 +110,7 @@ pub(super) fn store(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
         Err(e) => return Err(io_error(e)),
     }
+    ctx.checkpoint()?;
     if overwrite {
         let mut temp = cap_tempfile::TempFile::new(&parent).map_err(io_error)?;
         temp.write_all(data).map_err(io_error)?;

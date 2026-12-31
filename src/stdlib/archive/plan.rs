@@ -174,10 +174,12 @@ impl Plan {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
             Err(e) => return Err(io_error(e)),
         }
+        ctx.checkpoint()?;
         let temp = format!("rover-{}", uuid::Uuid::new_v4().simple());
         parent.create_dir(&temp).map_err(io_error)?;
         let result = descend(&parent, Path::new(&temp), false)
             .and_then(|stage| self.write_tree(&stage))
+            .and_then(|_| ctx.checkpoint())
             .and_then(|_| {
                 changes::rename(&parent, OsStr::new(&temp), &parent, leaf).map_err(io_error)
             });

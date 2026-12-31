@@ -5,7 +5,7 @@ use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
-type Handler = dyn Fn(&Context, Value) -> Result<Value>;
+type Handler = dyn Fn(&Context, Value) -> Result<Value> + Send + Sync;
 
 /// The serialized view is the agent discovery document. A function pointer
 /// stays inside the process and can never be supplied by an external caller.

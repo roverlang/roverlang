@@ -145,6 +145,7 @@ fn transaction(ctx: &Context, batch: Batch) -> Result<Vec<u64>> {
         .iter()
         .map(|cmd| mutation(&conn, cmd))
         .collect::<Result<Vec<_>>>()?;
+    ctx.checkpoint()?;
     policy::commit(conn)?;
     Ok(changes)
 }
