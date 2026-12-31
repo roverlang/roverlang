@@ -1,0 +1,15 @@
+[package]
+name = "roverlang"
+version = "0.1.0-alpha.1"
+edition = "2024"
+license = "BSD-3-Clause"
+repository = "https://github.com/urban233/roverlang"
+description = "Portable automation for humans and AI agents with embedded Lua"
+publish = false
+
+[dependencies]
+mlua = { version = "0.12.3", features = ["lua55", "vendored"] }
+
+[profile.release]
+strip = "symbols"
+lto = "thin"
