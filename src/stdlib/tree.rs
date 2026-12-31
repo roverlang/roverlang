@@ -11,17 +11,17 @@ use std::path::Path;
 const MAX_DEPTH: usize = 64;
 const MAX_ENTRIES: usize = 100_000;
 
-struct Entry {
-    name: String,
-    directory: bool,
+pub(super) struct Entry {
+    pub(super) name: String,
+    pub(super) directory: bool,
 }
 
 /// Collect a bounded snapshot before reporting success. Sort the complete
 /// relative paths, since sorting each directory alone gives a different order
 /// for siblings such as "a.txt" and "a/b".
-fn snapshot(root: &Dir, reject_links: bool) -> Result<Vec<Entry>> {
+pub(super) fn snapshot(root: &Dir, reject_links: bool, max_entries: usize) -> Result<Vec<Entry>> {
     let mut entries = Vec::new();
-    visit(root, "", 0, reject_links, &mut entries)?;
+    visit(root, "", 0, reject_links, max_entries, &mut entries)?;
     entries.sort_unstable_by(|a, b| a.name.cmp(&b.name));
     Ok(entries)
 }
@@ -31,13 +31,14 @@ fn visit(
     prefix: &str,
     depth: usize,
     reject_links: bool,
+    max_entries: usize,
     out: &mut Vec<Entry>,
 ) -> Result<()> {
     for item in dir.entries().map_err(io_error)? {
-        if depth >= MAX_DEPTH || out.len() >= MAX_ENTRIES {
+        if depth >= MAX_DEPTH || out.len() >= max_entries {
             return Err(Failure::new(
                 "LIMIT_EXCEEDED",
-                "Tree exceeds 64 levels or 100000 entries",
+                format!("Tree exceeds 64 levels or {max_entries} entries"),
             ));
         }
         let leaf = item
@@ -59,7 +60,14 @@ fn visit(
         });
         if meta.is_dir() {
             let child = descend(dir, Path::new(&leaf), false)?;
-            visit(&child, &format!("{name}/"), depth + 1, reject_links, out)?;
+            visit(
+                &child,
+                &format!("{name}/"),
+                depth + 1,
+                reject_links,
+                max_entries,
+                out,
+            )?;
         }
     }
     Ok(())
@@ -68,7 +76,7 @@ fn visit(
 fn scan(ctx: &Context, path: &str) -> Result<Vec<Entry>> {
     let (root, rel) = ctx.locate(path, Access::Read)?;
     let dir = descend(root, &rel, false).map_err(|e| e.at(path))?;
-    snapshot(&dir, false).map_err(|e| e.at(path))
+    snapshot(&dir, false, MAX_ENTRIES).map_err(|e| e.at(path))
 }
 
 pub(super) fn walk(ctx: &Context, arg: PathArg) -> Result<Vec<String>> {
@@ -124,7 +132,7 @@ pub(super) struct Remove {
 /// remove a new entry that appeared after the snapshot by clearing a directory
 /// wholesale. An I/O error during the commit phase can still leave partial work.
 fn clear(dir: &Dir) -> Result<()> {
-    for entry in snapshot(dir, true)?.into_iter().rev() {
+    for entry in snapshot(dir, true, MAX_ENTRIES)?.into_iter().rev() {
         let path = Path::new(&entry.name);
         let parent = descend(dir, path.parent().unwrap(), false)?;
         let leaf = path.file_name().unwrap();

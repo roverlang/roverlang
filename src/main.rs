@@ -136,7 +136,15 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
             for (i, s) in rest.iter().enumerate() {
                 let key = op.parameters.get(i).ok_or_else(usage)?;
                 let schema = &op.input_schema["properties"][*key];
-                values.push(if schema["type"] == "string" {
+                // Optional string arguments such as archive digests have a
+                // nullable schema. Omission supplies None, not the text "null".
+                let kind = &schema["type"];
+                let optional_text = kind.as_array().is_some_and(|types| {
+                    types.len() == 2
+                        && types.iter().any(|t| t == "string")
+                        && types.iter().any(|t| t == "null")
+                });
+                values.push(if kind == "string" || optional_text {
                     Value::String(s.clone())
                 } else {
                     roverlang::parse_json(s).map_err(|_| {

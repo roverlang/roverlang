@@ -10,11 +10,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 
-const MAX_BYTES: u64 = 8 * 1024 * 1024;
+pub(super) const MAX_BYTES: u64 = 8 * 1024 * 1024;
 
 /// Check the entry type before opening so an ordinary read cannot block on
 /// a named pipe. Reapply no-follow at open time in case the entry changed.
-fn open(ctx: &Context, path: &str) -> Result<File> {
+pub(super) fn open(ctx: &Context, path: &str) -> Result<File> {
     let (root, rel) = ctx.locate(path, Access::Read)?;
     let name = rel
         .file_name()
@@ -34,7 +34,7 @@ fn open(ctx: &Context, path: &str) -> Result<File> {
 
 /// Probe one byte beyond the limit. A metadata length check alone can race a
 /// growing file, and silently returning a prefix can corrupt a subsequent edit.
-fn bounded(file: File) -> Result<Vec<u8>> {
+pub(super) fn bounded(file: File) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     file.take(MAX_BYTES + 1)
         .read_to_end(&mut bytes)

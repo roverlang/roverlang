@@ -1,3 +1,4 @@
+mod archive;
 mod changes;
 mod data;
 mod formats;
@@ -329,5 +330,6 @@ pub(super) fn operations() -> Vec<Operation> {
         ),
     ];
     ops.extend(formats::operations());
+    ops.extend(archive::operations());
     ops
 }

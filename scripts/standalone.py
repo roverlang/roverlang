@@ -3,6 +3,9 @@
 Python is the external verifier only. No part of Roverlang loads this script.
 """
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import gzip
+import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -10,9 +13,11 @@ import platform
 import shutil
 import statistics
 import subprocess
+import tarfile
 import tempfile
 from threading import Thread
 import time
+import zipfile
 
 REPO = Path(__file__).resolve().parents[1]
 NAME = "roverlang.exe" if os.name == "nt" else "roverlang"
@@ -45,8 +50,11 @@ def imports(binary):
 class Fixture(BaseHTTPRequestHandler):
     """Serve only fixed test bytes, never the contents of the checkout."""
 
+    bundle = b""
+
     def do_GET(self):
         items = {"/manifest.json": b'{"bytes":3}', "/artifact.bin": bytes([0, 128, 255])}
+        items["/bundle.zip"] = self.bundle
         data = items.get(self.path, b"")
         self.send_response(200 if data else 404)
         self.send_header("Content-Length", str(len(data)))
@@ -121,6 +129,18 @@ def verify(work):
     # The verifier supplies a loopback service. No Internet access is needed.
     shutil.copy2(REPO / "examples/http.lua", work)
     assert not run("check", "http.lua")
+    # Build the input with an independent implementation. The executable
+    # should also produce archives readable by standard Python tools.
+    shutil.copy2(REPO / "examples/archive.lua", work)
+    assert not run("check", "archive.lua")
+    member = "nested/雪.bin"
+    payload = bytes(range(256))
+    fixture = io.BytesIO()
+    with zipfile.ZipFile(fixture, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(member, payload)
+    Fixture.bundle = fixture.getvalue()
+    env["ROVER_SHA256"] = hashlib.sha256(Fixture.bundle).hexdigest()
+
     with HTTPServer(("127.0.0.1", 0), Fixture) as server:
         origin = f"http://127.0.0.1:{server.server_port}"
         env["ROVER_ORIGIN"] = origin
@@ -131,6 +151,16 @@ def verify(work):
                          "--allow-write=.", "run", "http.lua")
             assert result.strip() == "3"
             assert (work / "artifact.bin").read_bytes() == bytes([0, 128, 255])
+            count = run("--allow-env=ROVER_ORIGIN", "--allow-env=ROVER_SHA256",
+                        f"--allow-net={origin}", "--allow-read=.", "--allow-write=.",
+                        "run", "archive.lua")
+            assert int(count) == len(payload)
+            assert (work / "restored" / member).read_bytes() == payload
+            with zipfile.ZipFile(work / "copy.zip") as archive:
+                assert archive.read(member) == payload
+            with tarfile.open(work / "copy.tar.gz", "r:gz") as archive:
+                assert archive.extractfile(member).read() == payload
+            assert gzip.decompress((work / "copy.tar.gz").read_bytes()) == (work / "copy.tar").read_bytes()
         finally:
             server.shutdown()
             worker.join()

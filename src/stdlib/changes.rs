@@ -77,14 +77,24 @@ pub(super) fn move_entry(ctx: &Context, arg: Move) -> Result<bool> {
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-fn rename(from: &Dir, old: &std::ffi::OsStr, to: &Dir, new: &std::ffi::OsStr) -> io::Result<()> {
+pub(super) fn rename(
+    from: &Dir,
+    old: &std::ffi::OsStr,
+    to: &Dir,
+    new: &std::ffi::OsStr,
+) -> io::Result<()> {
     // One syscall prevents a competing writer from losing a newly created file.
     rustix::fs::renameat_with(from, old, to, new, rustix::fs::RenameFlags::NOREPLACE)
         .map_err(Into::into)
 }
 
 #[cfg(windows)]
-fn rename(from: &Dir, old: &std::ffi::OsStr, to: &Dir, new: &std::ffi::OsStr) -> io::Result<()> {
+pub(super) fn rename(
+    from: &Dir,
+    old: &std::ffi::OsStr,
+    to: &Dir,
+    new: &std::ffi::OsStr,
+) -> io::Result<()> {
     use std::os::windows::{ffi::OsStrExt, io::AsRawHandle};
     use windows_sys::Win32::Storage::FileSystem::{GetFinalPathNameByHandleW, MoveFileExW};
 
@@ -121,6 +131,6 @@ fn rename(from: &Dir, old: &std::ffi::OsStr, to: &Dir, new: &std::ffi::OsStr) ->
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-fn rename(_: &Dir, _: &std::ffi::OsStr, _: &Dir, _: &std::ffi::OsStr) -> io::Result<()> {
+pub(super) fn rename(_: &Dir, _: &std::ffi::OsStr, _: &Dir, _: &std::ffi::OsStr) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
