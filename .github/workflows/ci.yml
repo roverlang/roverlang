@@ -47,5 +47,7 @@ jobs:
         run: python3 scripts/hardening.py
       - run: python3 scripts/regressions.py target/release/roverlang
       - run: python3 scripts/contract.py
+      - name: Rehearse signed package and offline workflows
+        run: python3 scripts/rehearse.py
       - name: Replay RoverBench fixtures and capture measurements
         run: python3 scripts/roverbench.py
