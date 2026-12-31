@@ -1,6 +1,6 @@
 # Architecture
 
-The [CLI](../src/main.rs) binds a [registry](../src/registry.rs) of [26 operations](../src/stdlib/mod.rs) to direct commands and single JSON requests. The [Lua adapter](../src/runtime.rs) installs the same definitions in a fresh VM. The [host context](../src/permissions.rs) supplies grants to handlers. MCP and centralized resource budgets are future extensions.
+The [CLI](../src/main.rs) binds a [registry](../src/registry.rs) of [53 operations](../src/stdlib/mod.rs) to direct commands and single JSON requests. The [Lua adapter](../src/runtime.rs) installs the same definitions in a fresh VM. The [host context](../src/permissions.rs) supplies grants to handlers. The [MCP adapter](../src/mcp.rs) reuses the registry and one host context per session. Centralized resource budgets are planned for hardening.
 
 ## One operation, several callers
 
@@ -9,7 +9,7 @@ flowchart TD
     Lua[Lua functions] --> Registry
     CLI[CLI commands] --> Registry
     JSON[JSON calls] --> Registry
-    MCP[Planned MCP over stdio] --> Registry
+    MCP[MCP over stdio] --> Registry
     Registry[Operation registry] --> Validate[Decode and validate typed arguments]
     Validate --> Policy[Check capabilities and limits]
     Policy --> Handler[Native Rust handler]
@@ -30,7 +30,7 @@ An adapter owns its wire format. It cannot grant permissions or implement operat
 | `permissions/` | Grants, path boundaries, budgets and effect recording | Default deny host access. No interactive grants during agent calls |
 | `stdlib/` | Native implementations by module | Access external resources through the authorized context |
 | `runtime/` | Lua state, type conversion, bindings and hooks | Restrict libraries and load text source only |
-| `protocol/` | JSON calls, then MCP over stdio | Keep logs off protocol stdout |
+| `main.rs`, `mcp.rs` | JSON calls and MCP over stdio | Keep logs off protocol stdout |
 
 The binary and library share one crate. The table describes responsibilities. Narrow modules currently live in individual Rust files. Keep the public function signatures independent of the choice of interpreter.
 

@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.7 bundled SQLite verified in development build `0.7.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.7. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.8 MCP over stdio verified in development build `0.8.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.8. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -93,7 +93,17 @@
 
 **Status:** [Acceptance record](verification-0.7.md) and [implementation decisions](decisions/0008-sqlite.md).
 
-**Next work:** v0.8 MCP over stdio. Begin with client fixtures for discovery, validation, execution, diagnostics and cancellation. Verify grant boundaries and run RoverBench.
+## 0.8 · MCP over stdio
+
+- [x] Discover all 53 tools with registry schemas and validate requests.
+- [x] Call tools, handle structured failures and continue the session.
+- [x] Verify that the client cannot broaden process grants.
+- [x] Cancel a running process tree and a queued write.
+- [x] Run the initial five RoverBench fixtures on all three platforms and retain raw results.
+
+See the [acceptance record](verification-0.8.md) and [design decision](decisions/0009-mcp.md).
+
+**Next work** is v0.9 hardening. Audit policy boundaries, cancellation, redaction and process isolation. Define resource budgets, verify supported dry runs, record residual risks and exercise release candidates on target hardware.
 
 ## 0.2–0.9 · Build out the standard library
 

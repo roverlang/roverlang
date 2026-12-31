@@ -1,6 +1,6 @@
-# Roverlang v0.7 specification
+# Roverlang v0.8 specification
 
-**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives and SQLite. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives, SQLite and MCP over stdio. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -11,12 +11,33 @@
 | `--version` or `-V` | Show the package version |
 | `--help` or `-h` | Show supported commands |
 | `eval <source>` | Evaluate text under the same policy as `run` |
+| `mcp` | Serve the local tools interface over stdin and stdout until EOF |
 | `guide` | Print a compact, offline agent guide generated from the registry |
 | `api [module or operation] [--json]` | Discover signatures, schemas, examples, errors, effects and grants |
 | `<module> <operation> [arguments]` | Call one operation using the terminal adapter |
 | `call <module.operation> --json <object>` | Invoke one operation with a JSON argument object. Accept `-` to read it from stdin |
 
 Use exit status 0 for successful execution, 1 for compilation, runtime or operation failure, and 2 for CLI misuse. In human mode, send successful output to stdout and errors to stderr. A successful `check` is silent. Script input files are read by the host. Choosing a script does not grant that script filesystem access.
+
+## MCP over stdio
+
+Start `roverlang [grants] mcp` with a separate process for each trust boundary. The session inherits the working directory and fixed command-line grants. No request can add a grant. Discovery shows all operations, including those that need more access. Review grants before launching, especially executable access. Any client connected to the process can exercise its full authority.
+
+Send one UTF-8 JSON-RPC 2.0 object per line. Use distinct string or signed 64-bit integer request IDs. Read each response by ID. Notifications omit the ID. Stdout carries only protocol data. The server supports tools and ping. Batches, script evaluation, prompts, resources and network transports are outside this interface.
+
+1. Send `initialize` with `protocolVersion`, `capabilities` and `clientInfo` containing `name` and `version`. The server selects `2025-06-18` when requested and offers `2025-11-25` otherwise. Disconnect if the selected version is unsupported.
+2. Send `notifications/initialized`. Request `tools/list` without a cursor. The single page contains all tools, registry input schemas and output envelopes. The `_meta` keys `roverlang/permissions`, `roverlang/effects`, `roverlang/errors` and `roverlang/example` describe each operation.
+3. Send `tools/call` with `name` and optional object `arguments`. Missing arguments default to `{}`. The server ignores `_meta` for policy decisions.
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"time.format","arguments":{"milliseconds":0}}}
+```
+
+Read `result.structuredContent` for `{"success":true,"result":"1970-01-01T00:00:00Z"}`. Text content contains the same serialized envelope. A tool failure returns `isError: true` with `success: false` and an `error` object containing the operation, code, message, retryability and optional path. Check these fields before retrying. A denied operation leaves the session open.
+
+Malformed JSON returns `-32700`, invalid requests including oversized records `-32600`, unknown methods `-32601` and invalid protocol parameters or unknown tools `-32602`. Tool requests before readiness return `-32002`. Each input record including its newline is limited to 16 MiB. At most 16 calls totaling 16 MiB of input may be outstanding. Excess calls return `-32000`. Tool execution is serial. Continue draining replies while sending requests.
+
+Send `notifications/cancelled` with `params.requestId` set to the original ID. If cancellation arrives before completion, the server suppresses the reply and skips queued work. Running operations stop cooperatively. Process execution stops the managed process group, SQLite checks during execution and before commit, and selected file operations check before publication. Blocking I/O may wait until timeout. Cancellation cannot reverse existing effects. Inspect state before repeating a mutation. Closing stdin allows 250 ms for pending calls to finish before signalling cancellation and waiting for worker cleanup.
 
 ## First operation
 

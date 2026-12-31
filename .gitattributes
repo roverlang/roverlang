@@ -1,0 +1,2 @@
+# Replay identical benchmark source bytes on every runner.
+benchmarks/tasks/* text eol=lf
