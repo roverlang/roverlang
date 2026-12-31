@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.1 common runtime verified in development build `0.1.0-alpha.2`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.1. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.2 filesystem operations verified in development build `0.2.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.2. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -33,7 +33,17 @@
 
 **Status:** passed on Linux x86-64, macOS ARM64 and Windows x86-64. [Verification details](verification-0.1.md) include binary measurements, dependency lists, the offline task and outstanding platform coverage.
 
-**Next work:** v0.2 filesystem operations. Start with deterministic tree traversal under an explicit read grant. Test denied roots, nested paths, symlink cycles, hidden files and Unicode ordering before adding glob filters or any destructive operations.
+## 0.2 · Filesystem operations
+
+- [x] Deterministic traversal and file globs cover nested directories, hidden files, Unicode ordering and cycles.
+- [x] Temporary files and directories use exclusive creation under explicit grants.
+- [x] Moves reject missing sources and existing destinations. Removal requires independent delete permission and explicit recursion.
+- [x] All six additions run through Lua, CLI and JSON. Test denied targets, link escapes, traversal limits and no unintended changes on preflight failure.
+- [x] Run the examples from a fresh checkout and a standalone executable on all three CI operating systems.
+
+**Status:** [Acceptance record](verification-0.2.md) and [implementation decisions](decisions/0003-filesystem.md).
+
+**Next work:** v0.3 process automation. Begin with fixtures for literal argument passing, exit code 7, simultaneous stdout and stderr pressure, process-tree timeouts and cleanup.
 
 ## 0.2–0.9 · Build out the standard library
 

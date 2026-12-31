@@ -1,6 +1,6 @@
-# Roverlang v0.1 specification
+# Roverlang v0.2 specification
 
-**Implemented alpha contract.** This describes the v0.1 common runtime. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the common runtime and v0.2 filesystem operations. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -68,6 +68,12 @@ The names in parentheses are also the structured argument keys. Optional argumen
 | `fs.mkdirs(path)` | True when a directory exists after the call. Idempotent | Write path |
 | `fs.list(path)` | Immediate entry names in UTF-8 byte order, including hidden files, excluding dot entries | Read path |
 | `fs.stat(path)` | Kind and file size in bytes where applicable. Identify final symlinks | Read path |
+| `fs.walk(path)` | Sorted relative names of regular files and directories below the root | Read root |
+| `fs.glob(pattern[, root])` | Sorted relative paths of matching regular files. Root defaults to `.` | Read root |
+| `fs.temp_file(path)` | Create an empty file in an existing directory and return its path | Write directory |
+| `fs.temp_dir(path)` | Create a unique subdirectory and return its path | Write directory |
+| `fs.move(source, destination)` | Rename a file or directory to a vacant path and return true | Read and delete source, write destination |
+| `fs.remove(path[, recursive])` | Delete a regular file or empty directory and return true. Set recursive to true for a tree | Delete path |
 | `path.join(parts)` | Join an ordered array of components using platform separators. Reject absolute components after the first | None |
 | `path.resolve(path)` | Lexical absolute path relative to invocation directory. No I/O or authorization | None |
 | `path.basename(path)` | Final component, empty for root | None |
@@ -98,12 +104,22 @@ Grants precede the command and may repeat. Values are literal, with no wildcard 
 | --- | --- |
 | `--allow-read=DIR` | Read files and inspect entries in an existing root. Use `.` for the working directory |
 | `--allow-write=DIR` | Create or replace files and make subdirectories under an existing root. Does not grant read |
+| `--allow-delete=DIR` | Remove or move entries beneath this directory. Independent of read and write |
 | `--allow-env=NAME` | Read exactly this name. Missing values become JSON null and Lua `json.null` |
 | `--allow-exec=FILE` | Launch an existing trusted executable by path. No PATH search. Use an explicit `.exe` on Windows |
 
 Pass direct CLI arguments in the listed order. Strings are literal. Use JSON syntax for arrays, objects, booleans and generic JSON values. Direct string results are emitted without an added newline. Use `call` when the result type matters. The structured stdin limit is 16 MiB. `api --json` returns an array, and a single named operation returns one descriptor. `check FILE --json` returns a success envelope with `{"valid":true}` or an error. Human-mode script errors stay on stderr.
 
 A script can handle errors with `local ok, result = pcall(fs.read, path)`. On failure, inspect `result.code`, `result.operation`, `result.message` and the optional `result.path`. Inspect the descriptor's `errors` for operation-specific codes. Malformed JSON uses `INVALID_JSON` and bad argument types use `INVALID_ARGUMENT`.
+
+## Filesystem trees
+
+- `walk` and `glob` omit the root itself, include dotfiles, skip links and special files, and sort complete UTF-8 paths by byte order. Results always use `/`. Use `path.join({root, name})` to access a result. A link supplied as a path beneath a grant is refused.
+- Patterns are relative, case-sensitive and limited to 1024 bytes. Use `*` within one component, `?` for one character, character classes such as `[ab]`, and `**` as a whole component for recursive matching. No backslashes, empty components, `.` or `..`. An empty match returns an empty array. A missing root fails.
+- Traversal stops with `LIMIT_EXCEEDED` beyond 64 levels or 100,000 collected entries. Globbing filters after traversal. No partial result is returned. Non-UTF-8 names raise `INVALID_UTF8`.
+- Temporary entries use a random suffix and exclusive creation inside a caller-selected existing directory. Paths preserve the supplied parent and use the native join convention. The caller owns cleanup. Choose a private root for sensitive data.
+- A move uses one same-filesystem rename. Existing destinations return `FS_EXISTS`. A missing source returns `FS_NOT_FOUND`. No implicit parent creation, merging or copy-and-delete fallback occurs.
+- Moving or deleting a grant root itself is refused. Final links and special files are refused as sources. Recursive removal checks the whole tree first and refuses links, including Windows junctions. Removal proceeds from children to parents. Concurrent changes or I/O errors can still leave a partially removed tree. Use trusted, quiescent directories.
 
 ## Data and resource limits
 

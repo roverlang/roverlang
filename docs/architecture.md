@@ -1,6 +1,6 @@
 # Architecture
 
-The [CLI](../src/main.rs) binds a [registry](../src/registry.rs) of [20 operations](../src/stdlib/mod.rs) to direct commands and single JSON requests. The [Lua adapter](../src/runtime.rs) installs the same definitions in a fresh VM. The [host context](../src/permissions.rs) supplies grants to handlers. MCP and centralized resource budgets are future extensions.
+The [CLI](../src/main.rs) binds a [registry](../src/registry.rs) of [26 operations](../src/stdlib/mod.rs) to direct commands and single JSON requests. The [Lua adapter](../src/runtime.rs) installs the same definitions in a fresh VM. The [host context](../src/permissions.rs) supplies grants to handlers. MCP and centralized resource budgets are future extensions.
 
 ## One operation, several callers
 
@@ -53,6 +53,10 @@ The registry defines `fs.read` with a typed `PathArg { path }`, string output, r
 - **Network and archives** require explicit policies for redirects, destination addresses, extraction paths and expanded sizes. Record effects without storing secrets or file contents in audit logs.
 - **Persistent clients** get separate request state, clear cancellation behavior and no shared mutable Lua globals by default. A protocol message cannot expand its own grants.
 
+## Filesystem boundaries
+
+Traversal, globbing and recursive removal share a [bounded directory walk](../src/stdlib/tree.rs). [Temporary creation and move](../src/stdlib/changes.rs) use checked directory handles. See the [filesystem decision](decisions/0003-filesystem.md) for link behavior and platform tradeoffs.
+
 ## Candidate components
 
-See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. Evaluate `ureq` with Rustls for synchronous HTTP, `walkdir` and `globset` for trees, and bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).
+See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. Evaluate `ureq` with Rustls for synchronous HTTP, and bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).

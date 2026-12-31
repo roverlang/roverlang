@@ -6,7 +6,7 @@ Roverlang is a cross-platform automation runtime for humans and AI agents. The g
 
 ## Try the common runtime
 
-**Development build 0.1.0-alpha.2.** All 20 v0.1 operations share the Rust registry. The command line, Lua and JSON interfaces run today. MCP is planned for 0.8. Use trusted scripts only. This alpha has explicit grants and per-operation limits, but no isolation guarantee or script-wide CPU or memory quota.
+**Development build 0.2.0-alpha.1.** All 26 v0.2 operations share the Rust registry. The command line, Lua and JSON interfaces run today. MCP is planned for 0.8. Use trusted scripts only. This alpha has explicit grants and per-operation limits, but no isolation guarantee or script-wide CPU or memory quota.
 
 Build with stable Rust, Cargo and a native C toolchain. Cargo fetches dependencies on the first build. Lua 5.5 is compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
@@ -31,6 +31,29 @@ target/release/roverlang --allow-read=examples call fs.read --json '{"path":"exa
 ```
 
 The terminal writes the exact UTF-8 bytes. Lua's `print` adds a newline. A structured call returns one JSON object. Remove the grant to see `PERMISSION_DENIED` and exit status 1.
+
+## Find files and manage temporary work
+
+Inspect the source tree using just a read grant. Patterns use forward slashes and results are relative to the selected root. Quote the pattern to keep your shell from expanding it first.
+
+```sh
+target/release/roverlang --allow-read=src fs walk src
+target/release/roverlang --allow-read=src fs glob '**/*.rs' src
+target/release/roverlang --allow-read=src call fs.glob --json '{"pattern":"**/*.rs","root":"src"}'
+```
+
+[The tree example](examples/tree.lua) creates a temporary directory, moves a file, checks the inventory and removes just that subtree. Run it in an empty scratch directory so the grants cover only that directory.
+
+```sh
+repo="$PWD"
+scratch=$(mktemp -d)
+(
+    cd "$scratch" || exit 1
+    "$repo/target/release/roverlang" --allow-read=. --allow-write=. --allow-delete=. run "$repo/examples/tree.lua"
+)
+```
+
+Expect `["sample.txt"]`. Temporary entries persist until removed. Moves refuse to replace a destination. Recursive deletion requires both a delete grant and an explicit `true` argument. See [filesystem semantics](docs/specification.md#filesystem-trees) before using it on real data.
 
 ## Build a report in a temporary directory
 
@@ -59,8 +82,9 @@ To verify all examples with a standalone copy and empty PATH, run `python3 scrip
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
-| [Specification](docs/specification.md) | v0.1 commands, 20 operations, permissions and errors |
+| [Specification](docs/specification.md) | v0.2 commands, 26 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
+| [v0.2 acceptance record](docs/verification-0.2.md) | Filesystem fixtures and portability checks |
 | [v0.1 acceptance record](docs/verification-0.1.md) | Evidence for each milestone requirement and platform measurements |
 | [RoverBench](docs/benchmarks.md) | How to measure agent performance and portability |
 | [Contributor guide](AGENTS.md) | Development commands and review checklist |
