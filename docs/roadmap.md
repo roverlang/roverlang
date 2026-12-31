@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.4 HTTP and downloads verified in development build `0.4.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.4. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.5 data processing verified in development build `0.5.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.5. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -63,7 +63,17 @@
 
 **Status:** [Acceptance record](verification-0.4.md) and [implementation decisions](decisions/0005-http.md).
 
-**Next work:** v0.5 CSV, YAML, TOML, regular expressions, encoding and time. Begin with round-trip fixtures and expected errors for values that cannot be represented.
+## 0.5 · Data processing
+
+- [x] Round-trip CSV, YAML and TOML with Unicode, quotes and nested data where supported.
+- [x] Reject malformed documents and values that cannot be represented without losing information.
+- [x] Verify Unicode regular expressions, literal replacement, text encodings and signed Unix milliseconds.
+- [x] Compare all 14 additions across Lua, direct commands and agent JSON.
+- [x] Check the standalone report on Linux, macOS and Windows.
+
+**Status:** [Acceptance record](verification-0.5.md) and [implementation decisions](decisions/0006-data.md).
+
+**Next work:** v0.6 ZIP, TAR, GZIP and file hashes. Begin with round trips, checksum failures, traversal rejection and bounded extraction on each OS.
 
 ## 0.2–0.9 · Build out the standard library
 

@@ -1,6 +1,6 @@
-# Roverlang v0.4 specification
+# Roverlang v0.5 specification
 
-**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation and HTTP. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP and data processing. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -89,6 +89,20 @@ The names in parentheses are also the structured argument keys. Optional argumen
 | `process.run(program, options)` | Exit status, stdout, stderr and timeout state | Execute approved program with explicit environment and working directory |
 | `http.request(url[, options])` | Object with `status`, `headers` and UTF-8 `body` | Connect to origin |
 | `http.download(url, path[, options, overwrite])` | Number of bytes saved from a successful GET | Connect to origin and write path |
+| `csv.decode(text)` | Array of rows of strings | None |
+| `csv.encode(rows)` | CSV with LF record endings | None |
+| `yaml.decode(text)` | One portable document | None |
+| `yaml.encode(value)` | Flow-style YAML | None |
+| `toml.decode(text)` | Object representing the document | None |
+| `toml.encode(value)` | TOML from a null-free object | None |
+| `regex.is_match(pattern, text)` | Boolean indicating a match anywhere | None |
+| `regex.find_all(pattern, text)` | Array of full matches in order | None |
+| `regex.replace(pattern, text, replacement)` | Text with all matches replaced literally | None |
+| `encoding.encode(text, format)` | Base64 or hexadecimal text | None |
+| `encoding.decode(text, format)` | UTF-8 string | None |
+| `time.parse(text)` | Signed Unix milliseconds | None |
+| `time.format(milliseconds)` | UTC timestamp | None |
+| `time.now()` | Current Unix milliseconds | Wall clock, no grant required |
 
 ## Portability rules
 
@@ -188,3 +202,35 @@ end
 `http.download` verifies write authority before making the request. It accepts 2xx responses except 206 and responses with Content-Range. Other statuses raise `HTTP_STATUS`. It buffers the complete bounded response before writing. Parents must exist. Creation is exclusive unless `overwrite=true` requests staged replacement. A truncated fixed-length or chunked transfer leaves existing files untouched. An EOF-delimited message alone cannot prove completeness. See the [example](../examples/http.lua) for a byte-count check.
 
 Invalid options fail with `INVALID_ARGUMENT`. Oversized bodies or headers (32 KiB header budget) produce `LIMIT_EXCEEDED`. Invalid or excessive redirects raise `HTTP_REDIRECT`. Deadlines raise `HTTP_TIMEOUT`. Connection, TLS verification and transfer failures use `HTTP_IO` without including request URLs or headers. A failed transfer can still have changed server state. Avoid blindly retrying writes.
+
+## Data formats and time
+
+The [data example](../examples/data.lua) composes all six modules. Decoders take text directly. For a file, use an explicit read grant and compose operations such as `csv.decode(fs.read("report.csv"))`. For an empty list in Lua, use `json.array()`.
+
+### CSV
+
+A row is a nonempty array of strings. All rows have the same number of columns. A header is an ordinary row. Whitespace, leading zeroes, Unicode and embedded line endings are preserved. An empty document decodes to zero rows. A blank record has one empty field. A final record terminator adds no extra row.
+
+Use comma delimiters, LF or CRLF record endings and double quotes. Inside a quoted field, double a literal quote. Encoding quotes empty fields and fields containing commas, line breaks or double quotes. It ends each record with LF. Ragged rows, misplaced quotes and bare CR outside quotes raise `INVALID_CSV`. A field of the wrong type raises `INVALID_ARGUMENT`.
+
+### YAML and TOML
+
+These operations preserve portable data. They discard comments, formatting and original key order. Objects have string keys, integers fit signed 64 bits and floats must be finite.
+
+- YAML accepts one block or flow document. Quoted and block scalars stay strings. Plain decimal integers, unsigned `0x` and `0o` integers, decimal floats, booleans and nulls are typed. Quote identifiers such as `"001"`. Mapping keys must resolve to strings. Duplicate keys, malformed syntax and extra documents raise `INVALID_YAML`. Anchors, aliases, explicit tags and non-string keys are unsupported. Output uses compact JSON flow syntax accepted by YAML 1.2.
+- TOML requires an object at the root. Tables and arrays of tables are supported. Native dates, times and nonfinite numbers have no portable counterpart. Use quoted timestamps for `time.parse`. Nulls cannot be encoded. Syntax errors, duplicate keys and out-of-range TOML integer literals raise `INVALID_TOML`.
+- Unsupported values raise `UNREPRESENTABLE`. Encoders read back the generated document and compare values before returning it.
+
+### Matching and encoding
+
+Regex uses the Rust regex syntax with Unicode enabled. Use inline flags such as `(?i)` for case-insensitive searches. Matches do not overlap. Zero-width matches advance on character boundaries. Replacement is literal, including dollar signs. Invalid patterns, backreferences in patterns and lookaround raise `INVALID_REGEX`.
+
+Use `base64` for the standard alphabet with required padding where applicable or `hex` for lowercase output and either case on input. Encoders consume UTF-8 text. Decoders reject malformed input, whitespace, invalid padding and noncanonical trailing bits with `INVALID_ENCODING`. Valid encoded bytes that cannot form UTF-8 raise `INVALID_UTF8`. Unknown formats raise `INVALID_ARGUMENT`.
+
+### Time
+
+`time.parse` accepts RFC 3339 with `T` or `t`, an explicit offset or Z and at most three fractional digits. `time.format` normalizes to UTC with Z and drops insignificant fractional zeroes. The representable UTC years are 0000 through 9999. Invalid dates, missing offsets, leap seconds, finer precision and out-of-range instants raise `INVALID_TIME`. `time.now` uses the system wall clock and may move backwards. It is unsuitable for measuring elapsed time.
+
+### Limits
+
+CSV text, YAML and TOML documents, regex input and replacement output, and both sides of encoding conversions have an 8 MiB limit. CSV permits 100,000 fields. YAML and TOML permit 100,000 value nodes and depth 64 below the root. Regex patterns are limited to 4,096 bytes with a 2 MiB compiled size setting and 100,000 matches per collection or replacement. Exceeding these budgets raises `LIMIT_EXCEEDED`. Transport and parser limits also apply.

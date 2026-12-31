@@ -57,6 +57,10 @@ The registry defines `fs.read` with a typed `PathArg { path }`, string output, r
 
 Traversal, globbing and recursive removal share a [bounded directory walk](../src/stdlib/tree.rs). [Temporary creation and move](../src/stdlib/changes.rs) use checked directory handles. See the [filesystem decision](decisions/0003-filesystem.md) for link behavior and platform tradeoffs.
 
+## Data boundaries
+
+The [format handlers](../src/stdlib/formats/mod.rs) work on portable values and strings. They compose with the existing file and HTTP operations. The [data decision](decisions/0006-data.md) describes loss checks, explicit conversion rules and the wall clock.
+
 ## Candidate components
 
 See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. The [HTTP decision](decisions/0005-http.md) covers synchronous requests, origin grants and TLS. Evaluate bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).
