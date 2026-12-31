@@ -6,7 +6,7 @@
 
 | Command after `roverlang` | Behavior |
 | --- | --- |
-| `run <script.lua> [--json or --input-json INPUT] [-- args...]` | Execute a fresh Lua state with optional [workflow data](#workflow-data) |
+| `run <script.lua> [--json or --input-json INPUT] [-- args...]` | Execute a fresh Lua state with optional [workflow data](specification.md#workflow-data) |
 | `check <script.lua> [--json]` | Compile without running the script. Syntax only. Unknown globals and bad dynamic calls can still fail at runtime |
 | `--version` or `-V` | Show the package version |
 | `--help` or `-h` | Show supported commands |

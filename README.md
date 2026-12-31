@@ -6,7 +6,7 @@ Roverlang is a cross-platform automation runtime for humans and AI agents. The g
 
 ## Try the common runtime
 
-**Development build 0.9.0-rc.1.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
+**Development build 0.9.5.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
 
 Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 and SQLite 3.55.0 are compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
@@ -31,6 +31,16 @@ target/release/roverlang --allow-read=examples call fs.read --json '{"path":"exa
 ```
 
 The terminal writes the exact UTF-8 bytes. Lua's `print` adds a newline. A structured call returns one JSON object. Remove the grant to see `PERMISSION_DENIED` and exit status 1.
+
+## Run a reusable workflow
+
+Supply structured data on stdin and put literal arguments after `--`. The [example](examples/workflow.lua) reads `rover.input()` and `arg[1]`, then submits a single `rover.result`.
+
+```sh
+printf '%s' '{"count":3}' | target/release/roverlang run examples/workflow.lua --input-json - -- staging
+```
+
+Expect `{"result":{"count":3,"target":"staging"},"success":true}`. A later script failure discards the staged result. It cannot undo completed effects. See [workflow data](docs/specification.md#workflow-data) and [migration notes](docs/compatibility.md).
 
 ## Preview a file change
 
@@ -115,7 +125,7 @@ export ROVER_EXE="$PWD/target/release/roverlang"
 "$ROVER_EXE" --allow-exec="$ROVER_EXE" process run "$ROVER_EXE" '{"args":["--version"],"stream":true}'
 ```
 
-Look for `roverlang 0.9.0-rc.1` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
+Look for `roverlang 0.9.5` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
 
 ## Fetch JSON and download a file
 
@@ -192,6 +202,7 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
 | [Specification](docs/specification.md) | v0.9 commands, 53 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
+| [0.9.x verification](docs/verification-0.9.x.md) | Regression fixes, script inputs, cross-platform contracts and packaging |
 | [v0.9 acceptance record](docs/verification-0.9.md) | Resource limits, audit output, cancellation, dry runs and residual risks |
 | [v0.8 acceptance record](docs/verification-0.8.md) | MCP client tests, cancellation and RoverBench results |
 | [v0.7 acceptance record](docs/verification-0.7.md) | SQLite transactions, rollback and isolated deployment |

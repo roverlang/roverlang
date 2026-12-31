@@ -20,6 +20,16 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=/usr/bin/cc
 ```
 
+Run the additional release gates after building the release executable. OpenSSL is required on the verification host for temporary rehearsal signatures.
+
+```sh
+python3 scripts/regressions.py target/release/roverlang
+python3 scripts/contract.py
+python3 scripts/rehearse.py
+```
+
+To exercise upgrades, pass the previous executable as an argument to `scripts/rehearse.py`. Only use `scripts/contract.py --update` for an intentionally reviewed baseline change.
+
 ## Commenting standard
 
 Write Rustdoc for public behavior and internal boundaries where a caller can make a costly mistake. Explain why a limit exists, which invariants a handler relies on, and how OS-specific or partial failures are handled. Document surprising conversion rules with examples or a focused test. Prefer meaningful names to comments that repeat individual statements. Update comments and fixtures together when the contract changes.

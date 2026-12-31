@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.9 hardening verified in candidate `0.9.0-rc.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.9. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.9.5 private release rehearsal. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.9. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -113,7 +113,16 @@ See the [acceptance record](verification-0.8.md) and [design decision](decisions
 
 See the [acceptance record](verification-0.9.md) and [operating guidance](hardening.md).
 
-**Next work** is the 1.0 checklist. Start with the compatibility contract, versioned schemas and target support matrix. Keep publication and distribution separate from candidate verification.
+## Readiness iterations
+
+- [x] 0.9.1 · Pass eight corrective regression checks.
+- [x] 0.9.2 · Separate grants and invocation state, unify budgets and improve diagnostics.
+- [x] 0.9.3 · Support script arguments, structured inputs and results.
+- [x] 0.9.4 · Snapshot the candidate API and exercise all six target combinations.
+- [x] 0.9.5 · Rehearse package verification, test signing, upgrade and rollback, and realistic workflow replay.
+- [ ] Measure independent agent generation and repair rates under the [benchmark protocol](benchmarks.md#agent-trial-protocol).
+
+See [verification and remaining limits](verification-0.9.x.md). Keep production publication separate from testing.
 
 ## 0.2–0.9 · Build out the standard library
 
