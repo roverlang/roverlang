@@ -19,7 +19,7 @@ On Apple Silicon, an independent local clone passed formatting, Clippy with warn
 
 ## Cross-platform results
 
-[CI run 52881057444](https://github.com/urban233/roverlang/actions/runs/52881057444) verified implementation commit `07c92b7`. All three runners passed formatting, Clippy, 19 integration tests, the release hello script and the standalone examples. The startup sample is the median of 25 warm empty-script launches on each runner. These timings are smoke measurements only.
+[CI run 52881057444](https://github.com/roverlang/roverlang/actions/runs/52881057444) verified implementation commit `07c92b7`. All three runners passed formatting, Clippy, 19 integration tests, the release hello script and the standalone examples. The startup sample is the median of 25 warm empty-script launches on each runner. These timings are smoke measurements only.
 
 | Target | Executable bytes | Median startup |
 | --- | ---: | ---: |

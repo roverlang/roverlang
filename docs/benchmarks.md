@@ -42,7 +42,7 @@ Each `ROVERBENCH` JSON record includes source digests, availability, runtime ver
 
 ## Baseline results
 
-[CI replay](https://github.com/urban233/roverlang/actions/runs/53009153721) at `7643d67`. Follow each platform link for raw samples and runtime versions.
+[CI replay](https://github.com/roverlang/roverlang/actions/runs/53009153721) at `7643d67`. Follow each platform link for raw samples and runtime versions.
 
 | Platform | Roverlang | Python | Bash + jq | PowerShell | Deno | First / median / p95 (ms) | Binary (MiB) | Idle (MiB) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

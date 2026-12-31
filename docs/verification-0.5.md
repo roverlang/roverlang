@@ -24,7 +24,7 @@ Run the [local checks](../AGENTS.md). Local loopback access is needed for the pr
 
 An independent Apple Silicon clone passed formatting, Clippy with warnings denied, all 31 tests, the release hello script, standalone verification and all eight README shell blocks.
 
-[CI run 52956154050](https://github.com/urban233/roverlang/actions/runs/52956154050) passed on implementation commit `627b03e`. Each runner executed 30 integration tests, the TLS unit test and the release executable in an isolated directory. The warm startup sample is the median of 25 empty-script launches. These smoke measurements vary with the runner.
+[CI run 52956154050](https://github.com/roverlang/roverlang/actions/runs/52956154050) passed on implementation commit `627b03e`. Each runner executed 30 integration tests, the TLS unit test and the release executable in an isolated directory. The warm startup sample is the median of 25 empty-script launches. These smoke measurements vary with the runner.
 
 | Target | Executable bytes | Median startup |
 | --- | ---: | ---: |

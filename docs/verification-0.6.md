@@ -25,7 +25,7 @@ Run the [local checks](../AGENTS.md) with loopback access. The executable itself
 
 A fresh Apple Silicon checkout passed formatting, Clippy with warnings denied, all 36 tests, the release hello script, standalone verification and all nine README shell blocks. The public catalog was checked against all 50 operation names and the eight new descriptor examples ran through the JSON adapter with local fixtures.
 
-[CI run 52960571000](https://github.com/urban233/roverlang/actions/runs/52960571000) verified implementation commit `f75fb78`. Each runner passed 35 integration tests, the TLS unit test and the standalone examples. The startup measurements are medians of 25 warm empty-script launches. These smoke measurements vary by runner.
+[CI run 52960571000](https://github.com/roverlang/roverlang/actions/runs/52960571000) verified implementation commit `f75fb78`. Each runner passed 35 integration tests, the TLS unit test and the standalone examples. The startup measurements are medians of 25 warm empty-script launches. These smoke measurements vary by runner.
 
 | Target | Executable bytes | Median startup |
 | --- | ---: | ---: |

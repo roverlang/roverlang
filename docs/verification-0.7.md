@@ -23,7 +23,7 @@ An independent Apple Silicon clone passed formatting, Clippy with warnings denie
 
 ## Platform results
 
-[CI run 52966385211](https://github.com/urban233/roverlang/actions/runs/52966385211) verified implementation commit `97963bb`. Every target passed 41 integration tests, the TLS unit test and the release examples. Each executable reported SQLite 3.55.0. No native SQLite import appeared. The separate Linux container ran with the loader, libc, libm and libgcc_s. The CI job timeout increased from 15 to 25 minutes for cold builds of bundled native dependencies. The Windows job took 14 minutes and 6 seconds.
+[CI run 52966385211](https://github.com/roverlang/roverlang/actions/runs/52966385211) verified implementation commit `97963bb`. Every target passed 41 integration tests, the TLS unit test and the release examples. Each executable reported SQLite 3.55.0. No native SQLite import appeared. The separate Linux container ran with the loader, libc, libm and libgcc_s. The CI job timeout increased from 15 to 25 minutes for cold builds of bundled native dependencies. The Windows job took 14 minutes and 6 seconds.
 
 | Target | Executable bytes | Median startup |
 | --- | ---: | ---: |

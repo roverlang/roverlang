@@ -23,7 +23,7 @@ A fresh Apple Silicon checkout passed formatting, Clippy with warnings denied, 2
 
 ## Platform results
 
-[CI run 52952331369](https://github.com/urban233/roverlang/actions/runs/52952331369) passed on implementation commit `9e26440`. Every runner executed all 25 tests, the release hello script and the standalone examples. Times are medians of 25 warm empty-script launches. These smoke measurements do not establish full RoverBench performance.
+[CI run 52952331369](https://github.com/roverlang/roverlang/actions/runs/52952331369) passed on implementation commit `9e26440`. Every runner executed all 25 tests, the release hello script and the standalone examples. Times are medians of 25 warm empty-script launches. These smoke measurements do not establish full RoverBench performance.
 
 | Target | Executable bytes | Median startup |
 | --- | ---: | ---: |

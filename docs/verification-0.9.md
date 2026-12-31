@@ -16,7 +16,7 @@ Candidate `0.9.0-rc.1`. See the [operating guidance and residual risks](hardenin
 
 ## Candidate measurements
 
-[CI run for f2e37a7](https://github.com/urban233/roverlang/actions/runs/53014878585) passed on all three hosted targets. These are [fixed-source replays](benchmarks.md) with one attempt per task and zero Roverlang false successes.
+[CI run for f2e37a7](https://github.com/roverlang/roverlang/actions/runs/53014878585) passed on all three hosted targets. These are [fixed-source replays](benchmarks.md) with one attempt per task and zero Roverlang false successes.
 
 | Runner | Binary MiB | Median startup ms | Idle MCP MiB | Passed |
 | --- | ---: | ---: | ---: | ---: |

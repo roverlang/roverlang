@@ -7,8 +7,8 @@
 | 0.9.1 | All [eight regression checks](../scripts/regressions.py) now pass. They cover named process and SQLite options, duplicate keys, committed writes with disconnected output, preview conflicts and JSON size and depth limits |
 | 0.9.2 | [Catalog tests](../tests/catalog.rs) verify the four preview capabilities and schema-owned field paths. Separate grant and call state retains the cancellation and policy checks. See the [design decision](decisions/0011-readiness.md) |
 | 0.9.3 | [Workflow tests](../tests/workflow.rs) cover literal arguments, structured stdin, null and empty arrays, output channels, snapshot semantics and late failures. [Example](../examples/workflow.lua) runs on the release binary |
-| 0.9.4 | [Six native jobs](https://github.com/urban233/roverlang/actions/runs/53022589970) passed the [contract check](../scripts/contract.py) against the same [v1 reference](api-v1.json). See [support and migration](compatibility.md) |
-| 0.9.5 | [Six native jobs](https://github.com/urban233/roverlang/actions/runs/53024563821) passed standalone checks, detached test signatures, tamper rejection, unpacking and [offline workflows](rehearsal.md). Local Apple Silicon also passed upgrade from 0.9.4 and rollback |
+| 0.9.4 | [Six native jobs](https://github.com/roverlang/roverlang/actions/runs/53022589970) passed the [contract check](../scripts/contract.py) against the same [v1 reference](api-v1.json). See [support and migration](compatibility.md) |
+| 0.9.5 | [Six native jobs](https://github.com/roverlang/roverlang/actions/runs/53024563821) passed standalone checks, detached test signatures, tamper rejection, unpacking and [offline workflows](rehearsal.md). Local Apple Silicon also passed upgrade from 0.9.4 and rollback |
 
 On a fresh Apple Silicon checkout the final implementation passed formatting, Clippy, 50 Rust tests, all eight review regressions, hardening, standalone verification, contract, package rehearsal and RoverBench. All twelve README shell examples ran against that checkout. An independent local verifier exercised all 53 tools over MCP with disposable fixtures and checked schemas and result envelopes.
 

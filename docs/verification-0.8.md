@@ -19,7 +19,7 @@ The [interactive client tests](../tests/mcp.rs) launch the real binary with pipe
 
 A clean Apple Silicon checkout passed formatting, all 46 tests, Clippy with warnings denied, release hello, standalone checks, all ten README shell blocks and RoverBench. The Python MCP SDK 1.30.0 separately negotiated `2025-11-25` with the macOS release executable, listed 53 tools, formatted the epoch, observed `PERMISSION_DENIED` for `fs.read`, decoded an array containing null and obtained the OS in the same session. The SDK and tokenizer were installed in isolated verifier environments. Neither is required to deploy Roverlang.
 
-[Three-platform CI](https://github.com/urban233/roverlang/actions/runs/53009153721) ran commit `7643d67` on Linux x86-64, macOS arm64 and Windows x86-64. All jobs passed formatting, Clippy, tests, release execution, standalone verification and the fixture replay. Linux also passed the isolated SQLite check.
+[Three-platform CI](https://github.com/roverlang/roverlang/actions/runs/53009153721) ran commit `7643d67` on Linux x86-64, macOS arm64 and Windows x86-64. All jobs passed formatting, Clippy, tests, release execution, standalone verification and the fixture replay. Linux also passed the isolated SQLite check.
 
 ## Scope
 

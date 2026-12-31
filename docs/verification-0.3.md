@@ -20,7 +20,7 @@ Run the [local checks](../AGENTS.md) from a fresh clone. The test fixture uses t
 
 ## CI measurements
 
-[Run 52948564800](https://github.com/urban233/roverlang/actions/runs/52948564800) passed all checks on implementation commit `d14f903`. Each runner executed the release binary. Startup is the median of 25 warm empty-script launches, a smoke measurement that varies with machine load.
+[Run 52948564800](https://github.com/roverlang/roverlang/actions/runs/52948564800) passed all checks on implementation commit `d14f903`. Each runner executed the release binary. Startup is the median of 25 warm empty-script launches, a smoke measurement that varies with machine load.
 
 | Target | Executable bytes | Median startup |
 | --- | ---: | ---: |

@@ -32,7 +32,7 @@ The result was `{"count":2,"trees":["oak","birch"]}`. No packages, project files
 
 ## Release executable measurements
 
-The [verification workflow](https://github.com/urban233/roverlang/actions/runs/52879552478) runs against `edb3bc5`. The startup sample measures 25 launches of the release executable with an empty Lua source, including process startup and shutdown. Host load affects timing. The values describe CI runners only.
+The [verification workflow](https://github.com/roverlang/roverlang/actions/runs/52879552478) runs against `edb3bc5`. The startup sample measures 25 launches of the release executable with an empty Lua source, including process startup and shutdown. Host load affects timing. The values describe CI runners only.
 
 | Runner | CPU | Bytes | Median start | Linked dependencies observed |
 | --- | --- | ---: | ---: | --- |

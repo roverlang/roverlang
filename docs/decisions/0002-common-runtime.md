@@ -23,7 +23,7 @@ The alpha targets trusted scripts. Hard links, hostile writers changing director
 | cap-std, cap-fs-ext, cap-tempfile | Directory handles, link policy and staged writes | MIT, Apache-2.0 or Apache-2.0 with LLVM exception |
 | tempfile | Test-only fixture directories | MIT or Apache-2.0 |
 
-A [first Windows build](https://github.com/urban233/roverlang/actions/runs/52879104515) passed tests but imported `VCRUNTIME140.dll` from the runner. [Cargo target settings](../../.cargo/config.toml) now select the static CRT for MSVC. The [standalone test](../../scripts/standalone.py) inspects binary imports and checks the actual executable in a fresh directory. System libraries remain platform-specific. Collect full dependency notices before distributing binaries.
+A [first Windows build](https://github.com/roverlang/roverlang/actions/runs/52879104515) passed tests but imported `VCRUNTIME140.dll` from the runner. [Cargo target settings](../../.cargo/config.toml) now select the static CRT for MSVC. The [standalone test](../../scripts/standalone.py) inspects binary imports and checks the actual executable in a fresh directory. System libraries remain platform-specific. Collect full dependency notices before distributing binaries.
 
 ## Review when extending the catalog
 
