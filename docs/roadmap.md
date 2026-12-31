@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.3 process automation verified in development build `0.3.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.3. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.4 HTTP and downloads verified in development build `0.4.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.4. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -53,7 +53,17 @@
 
 **Status:** [Acceptance record](verification-0.3.md) and [implementation decisions](decisions/0004-process.md).
 
-**Next work:** v0.4 HTTP, TLS, REST and downloads. Begin with a local server for redirects, TLS failures, network permissions, size limits and interrupted transfers.
+## 0.4 · HTTP, TLS, REST and downloads
+
+- [x] Verify REST requests, responses and binary downloads across Lua, CLI and agent JSON.
+- [x] Check origin grants before connecting and write grants before downloading. Bound same-origin redirects and refuse cross-origin forwarding.
+- [x] Reject an untrusted TLS certificate and verify a local positive control.
+- [x] Test timeouts, response limits, interrupted transfers and preservation of existing files.
+- [x] Run a standalone executable against a local service on Linux, macOS and Windows.
+
+**Status:** [Acceptance record](verification-0.4.md) and [implementation decisions](decisions/0005-http.md).
+
+**Next work:** v0.5 CSV, YAML, TOML, regular expressions, encoding and time. Begin with round-trip fixtures and expected errors for values that cannot be represented.
 
 ## 0.2–0.9 · Build out the standard library
 

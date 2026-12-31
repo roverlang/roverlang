@@ -59,4 +59,4 @@ Traversal, globbing and recursive removal share a [bounded directory walk](../sr
 
 ## Candidate components
 
-See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. Evaluate `ureq` with Rustls for synchronous HTTP, and bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).
+See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. The [HTTP decision](decisions/0005-http.md) covers synchronous requests, origin grants and TLS. Evaluate bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).

@@ -1,6 +1,6 @@
-# Roverlang v0.3 specification
+# Roverlang v0.4 specification
 
-**Implemented alpha contract.** This describes the common runtime, filesystem operations and process automation. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation and HTTP. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -87,6 +87,8 @@ The names in parentheses are also the structured argument keys. Optional argumen
 | `system.cwd()` | Absolute invocation directory | Read current directory |
 | `env.get(name)` | Value, or null for an unset variable. Preserve empty strings | Named environment read |
 | `process.run(program, options)` | Exit status, stdout, stderr and timeout state | Execute approved program with explicit environment and working directory |
+| `http.request(url[, options])` | Object with `status`, `headers` and UTF-8 `body` | Connect to origin |
+| `http.download(url, path[, options, overwrite])` | Number of bytes saved from a successful GET | Connect to origin and write path |
 
 ## Portability rules
 
@@ -98,13 +100,14 @@ The names in parentheses are also the structured argument keys. Optional argumen
 
 ## Grant grammar and adapter conventions
 
-Grants precede the command and may repeat. Values are literal, with no wildcard expansion by Roverlang. Relative file names start at the invocation directory, including names used by an external script. The CLI normalizes neither case nor aliases in grant comparisons.
+Grants precede the command and may repeat. Values are literal, with no wildcard expansion by Roverlang. Relative file names start at the invocation directory, including names used by an external script. Network origins use the URL normalization rules below.
 
 | Grant | Boundary |
 | --- | --- |
 | `--allow-read=DIR` | Read files and inspect entries in an existing root. Use `.` for the working directory |
 | `--allow-write=DIR` | Create or replace files and make subdirectories under an existing root. Does not grant read |
 | `--allow-delete=DIR` | Remove or move entries beneath this directory. Independent of read and write |
+| `--allow-net=ORIGIN` | Connect to an HTTP or HTTPS origin, for example `https://api.example.org`. All paths and supported methods are included |
 | `--allow-env=NAME` | Read exactly this name. Missing values become JSON null and Lua `json.null` |
 | `--allow-exec=FILE` | Launch an existing trusted executable by path. No PATH search. Use an explicit `.exe` on Windows |
 
@@ -151,3 +154,37 @@ A live event looks like this.
 On timeout Roverlang terminates the Unix process group or Windows job and waits for the leader. On ordinary exit it requests cleanup of remaining members. A Unix descendant can leave the group. Inherited pipes still open two seconds after leader exit cause `PROCESS_IO`. See the [supervision decision](decisions/0004-process.md).
 
 Use only trusted scripts. Isolation for hostile scripts, global CPU and memory budgets, and advanced static analysis remain future work.
+
+## HTTP and downloads
+
+Give the caller a scheme, hostname or IP address and optional port. Omit paths, queries, credentials and fragments from grants. The default ports are 80 for HTTP and 443 for HTTPS. Host normalization includes case folding and international domain names. Subdomains need separate grants. Grant only trusted names and addresses. A hostname grant follows DNS, including resolutions to private addresses. No ambient proxies, stored cookies or custom CA files are used. HTTPS verifies the certificate and hostname against bundled WebPKI roots.
+
+Both operations accept an optional options object.
+
+| Key | Default | Contract |
+| --- | --- | --- |
+| `method` | `GET` | `GET`, `HEAD`, `POST`, `PUT`, `PATCH` or `DELETE`. Downloads require `GET` |
+| `headers` | Empty map | String pairs. No case-insensitive duplicates, host override, framing, connection, proxy or encoding controls |
+| `body` | Absent | UTF-8 string up to 8 MiB for POST, PUT, PATCH or DELETE |
+| `timeout` | 30 | Whole seconds from 1 to 300, shared across redirects |
+| `max_bytes` | 8388608 | Response payload limit from 1 to 8388608 bytes, including chunked responses |
+
+For example, the following Lua function sends JSON to an approved endpoint. The caller supplies the URL. The function checks for a successful REST creation before decoding the body.
+
+```lua
+local function create(url, item)
+    local reply = http.request(url, {
+        method = "POST",
+        headers = {["Content-Type"] = "application/json"},
+        body = json.encode(item)
+    })
+    assert(reply.status == 201, "creation failed")
+    return json.decode(reply.body)
+end
+```
+
+`http.request` returns HTTP error statuses as data. Header names are lowercase and each value is an array of strings, preserving repeated fields. HEAD returns an empty body. Invalid UTF-8 produces `INVALID_UTF8`. There is no automatic decompression. GET and HEAD follow up to five same-origin redirects for 301, 302, 303, 307 and 308. Other methods return the redirect response. A different scheme, host or effective port fails with `PERMISSION_DENIED` even if separately granted.
+
+`http.download` verifies write authority before making the request. It accepts 2xx responses except 206 and responses with Content-Range. Other statuses raise `HTTP_STATUS`. It buffers the complete bounded response before writing. Parents must exist. Creation is exclusive unless `overwrite=true` requests staged replacement. A truncated fixed-length or chunked transfer leaves existing files untouched. An EOF-delimited message alone cannot prove completeness. See the [example](../examples/http.lua) for a byte-count check.
+
+Invalid options fail with `INVALID_ARGUMENT`. Oversized bodies or headers (32 KiB header budget) produce `LIMIT_EXCEEDED`. Invalid or excessive redirects raise `HTTP_REDIRECT`. Deadlines raise `HTTP_TIMEOUT`. Connection, TLS verification and transfer failures use `HTTP_IO` without including request URLs or headers. A failed transfer can still have changed server state. Avoid blindly retrying writes.
