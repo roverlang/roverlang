@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.6 archives and file integrity verified in development build `0.6.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.6. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.7 bundled SQLite verified in development build `0.7.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.7. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -83,7 +83,17 @@
 
 **Status:** [Acceptance record](verification-0.6.md) and [implementation decisions](decisions/0007-archives.md).
 
-**Next work:** v0.7 bundled SQLite and persistence. Begin with fixtures for transactions, rollback, bound parameters and access controls without a separate SQLite installation.
+## 0.7 · SQLite and persistence
+
+- [x] Compile SQLite into the executable and verify operation in a minimal Linux container without a separate SQLite installation.
+- [x] Reopen committed databases across processes and bind scalar parameters through Lua, CLI and agent JSON.
+- [x] Roll back schema and data changes on statement errors and deferred constraint failures.
+- [x] Check file-specific grants, read-only queries, SQL authorization, lock handling and result limits.
+- [x] Run standalone database examples and inspect native imports on Linux, macOS and Windows.
+
+**Status:** [Acceptance record](verification-0.7.md) and [implementation decisions](decisions/0008-sqlite.md).
+
+**Next work:** v0.8 MCP over stdio. Begin with client fixtures for discovery, validation, execution, diagnostics and cancellation. Verify grant boundaries and run RoverBench.
 
 ## 0.2–0.9 · Build out the standard library
 

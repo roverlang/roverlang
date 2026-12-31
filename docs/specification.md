@@ -1,6 +1,6 @@
-# Roverlang v0.6 specification
+# Roverlang v0.7 specification
 
-**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing and archives. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives and SQLite. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -111,6 +111,9 @@ The names in parentheses are also the structured argument keys. Optional argumen
 | `tar.extract(source, destination[, sha256])` | Sum of expanded file sizes | Read file and write directory |
 | `gzip.compress(source, destination)` | GZIP byte count | Read file and write file |
 | `gzip.decompress(source, destination[, sha256])` | Expanded byte count | Read file and write file |
+| `sqlite.query(path, sql[, params])` | Array of row objects | Read database |
+| `sqlite.execute(path, sql[, params])` | Commit one mutation and return its change count | Read and write database |
+| `sqlite.transaction(path, statements)` | Commit a batch and return ordered change counts | Read and write database |
 
 ## Portability rules
 
@@ -129,6 +132,8 @@ Grants precede the command and may repeat. Values are literal, with no wildcard 
 | `--allow-read=DIR` | Read files and inspect entries in an existing root. Use `.` for the working directory |
 | `--allow-write=DIR` | Create or replace files and make subdirectories under an existing root. Does not grant read |
 | `--allow-delete=DIR` | Remove or move entries beneath this directory. Independent of read and write |
+| `--allow-db-read=FILE` | Query one existing SQLite file |
+| `--allow-db-write=FILE` | With a read grant for that file, create or modify the database and manage its rollback journal |
 | `--allow-net=ORIGIN` | Connect to an HTTP or HTTPS origin, for example `https://api.example.org`. All paths and supported methods are included |
 | `--allow-env=NAME` | Read exactly this name. Missing values become JSON null and Lua `json.null` |
 | `--allow-exec=FILE` | Launch an existing trusted executable by path. No PATH search. Use an explicit `.exe` on Windows |
@@ -267,3 +272,31 @@ Both the archive file and total expanded file contents are limited to 8 MiB each
 Reject absolute paths, empty components, `.`, `..`, backslashes, drive prefixes, control characters, Windows-reserved punctuation and device names, and components ending in a dot or space. Refuse duplicates, lowercase name collisions and paths requiring a file to act as a directory. Unsafe entries raise `UNSAFE_ENTRY`, corrupt or unsupported formats raise `INVALID_ARCHIVE` and budget violations raise `LIMIT_EXCEEDED`.
 
 All destinations must be new and their parent directories must exist. A pre-existing destination produces a filesystem error. Extraction validates the full tree before staging beneath the granted parent. A no-replace rename publishes the completed tree. File outputs use exclusive creation after conversion. Cleanup on filesystem failure is best effort. Use trusted, quiescent roots. The runtime cannot guarantee cleanup after a crash.
+
+## SQLite persistence
+
+SQLite is bundled. Each call opens a separate connection to one local database. Use an existing, trusted private parent directory and reserve the database and its journal filenames for SQLite. A database grant names an exact path. General filesystem grants do not authorize SQL. Database grants do not authorize raw file operations. A caller with raw file access can still read or change database bytes outside SQLite, so keep unrelated grants separate.
+
+- `sqlite.query` needs `--allow-db-read=FILE`. Missing databases return `DB_NOT_FOUND`. The connection is read-only. Rows are objects with unique column names. Use aliases for duplicate names and `ORDER BY` when order matters. Zero rows return an empty array.
+- `sqlite.execute` and `sqlite.transaction` need both database grants. They may create the file. A failed first write can leave an empty file. Existing non-database contents are refused. Each mutation accepts a single non-row-returning statement. Use queries separately. Counts include foreign-key cascades. Ordinary table creation returns zero.
+- `sqlite.transaction` takes an array of 1–128 objects, each containing `sql` and optional `params`. Statements run in order under one immediate transaction. Any statement or commit failure rolls back the batch. No partial counts are returned.
+
+For example, the following transaction creates a table and inserts a row. It returns `[0,1]` on a new database.
+
+```json
+{"path":"tasks.db","statements":[{"sql":"CREATE TABLE tasks(id INTEGER PRIMARY KEY, name TEXT UNIQUE)"},{"sql":"INSERT INTO tasks(name) VALUES (?)","params":["test"]}]}
+```
+
+### Values and parameters
+
+Bind values through an ordered list using anonymous `?` placeholders. Supply exactly one value for each placeholder. Named and numbered slots are rejected. Parameters cannot stand for identifiers. Select table and column names from trusted application code. SQL strings containing a NUL are invalid, while bound text can contain NUL.
+
+Parameters accept strings, signed integers, finite numbers, booleans and null. Use `json.null` in Lua. SQLite stores booleans as 0 and 1 and can apply column affinity. Results preserve SQL NULL, integer, finite real and UTF-8 text. For BLOBs use `hex(column)`. Raw BLOBs, invalid UTF-8 and nonfinite numbers raise `UNREPRESENTABLE`. Duplicate result keys and wrong parameter counts raise `INVALID_ARGUMENT`.
+
+### Policy and budgets
+
+Use rollback-journal databases. WAL, URI filenames, `:memory:`, parent traversal, final database links and linked journal files are unsupported. The runtime controls transaction boundaries. SQL cannot attach databases, manage savepoints, run PRAGMAs, load extensions, create temporary objects or access virtual tables. Use supported table and index operations, ordinary queries and data mutations. Foreign keys are enabled. Double quotes denote identifiers.
+
+The SQL budget per statement is 64 KiB, 256 parameters and 128 semicolon characters including those in literals or comments. SQLite limits columns to 128 and individual values and encoded rows to 8 MiB. Queries stop above 10,000 rows or 8 MiB of compact JSON result data. A progress handler interrupts operations after approximately ten million virtual machine instructions across the call. Lock waiting is bounded to two seconds. These limits do not bound database file growth or total wall time.
+
+Denied access returns `PERMISSION_DENIED`. Malformed or unsupported SQL generally returns `DB_SQL`. Other codes include `DB_CONSTRAINT`, `DB_BUSY`, `DB_FORMAT`, `DB_IO` and `LIMIT_EXCEEDED`. Database diagnostics omit raw SQL and bound parameter values. Use structured stdin for sensitive inputs to avoid passing them on a command line.

@@ -6,9 +6,9 @@ Roverlang is a cross-platform automation runtime for humans and AI agents. The g
 
 ## Try the common runtime
 
-**Development build 0.6.0-alpha.1.** All 50 v0.6 operations share the Rust registry. The command line, Lua and JSON interfaces run today. MCP is planned for 0.8. Use trusted scripts only. This alpha has explicit grants and per-operation limits, but no isolation guarantee or script-wide CPU or memory quota.
+**Development build 0.7.0-alpha.1.** All 53 v0.7 operations share the Rust registry. The command line, Lua and JSON interfaces run today. MCP is planned for 0.8. Use trusted scripts only. This alpha has explicit grants and per-operation limits, but no isolation guarantee or script-wide CPU or memory quota.
 
-Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 is compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
+Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 and SQLite 3.55.0 are compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
 ```sh
 cargo build --locked --release
@@ -85,7 +85,7 @@ export ROVER_EXE="$PWD/target/release/roverlang"
 "$ROVER_EXE" --allow-exec="$ROVER_EXE" process run "$ROVER_EXE" '{"args":["--version"],"stream":true}'
 ```
 
-Look for `roverlang 0.6.0-alpha.1` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
+Look for `roverlang 0.7.0-alpha.1` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
 
 ## Fetch JSON and download a file
 
@@ -137,6 +137,22 @@ work=$(mktemp -d)
 
 Expect a ZIP byte count, `3` extracted bytes and `true`. For downloaded artifacts, supply a digest from a trusted source. The [archive example](examples/archive.lua) verifies a loopback download, then builds ZIP and compressed TAR files. Run it with the standalone verifier above. See the [archive contract](docs/specification.md#archives-and-file-integrity) for limits and unsupported formats.
 
+## Persist tasks with SQLite
+
+The [SQLite example](examples/sqlite.lua) creates a task, demonstrates rollback after a duplicate insert and marks the task done. A separate read-only process then finds that task with a bound parameter. Run this in a fresh directory so the example can create its own table.
+
+```sh
+repo="$PWD"
+work=$(mktemp -d)
+(
+    cd "$work" || exit 1
+    "$repo/target/release/roverlang" --allow-db-read=tasks.db --allow-db-write=tasks.db run "$repo/examples/sqlite.lua"
+    "$repo/target/release/roverlang" --allow-db-read=tasks.db call sqlite.query --json '{"path":"tasks.db","sql":"SELECT id, done FROM tasks WHERE id = ?","params":[1]}'
+)
+```
+
+The second command returns one record with `id` and `done` both equal to `1`. Each database grant names an exact file. Mutations need both grants. Use a private, trusted directory and keep it separate from general write grants. See the [SQLite contract](docs/specification.md#sqlite-persistence) for accepted SQL, parameter types and limits.
+
 ## Project guide
 
 | Document | What to use it for |
@@ -144,8 +160,9 @@ Expect a ZIP byte count, `3` extracted bytes and `true`. For downloaded artifact
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
-| [Specification](docs/specification.md) | v0.6 commands, 50 operations, permissions and errors |
+| [Specification](docs/specification.md) | v0.7 commands, 53 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
+| [v0.7 acceptance record](docs/verification-0.7.md) | SQLite transactions, rollback and isolated deployment |
 | [v0.6 acceptance record](docs/verification-0.6.md) | Archive round trips, integrity failures and extraction limits |
 | [v0.5 acceptance record](docs/verification-0.5.md) | Round trips, malformed inputs and portable reports |
 | [v0.4 acceptance record](docs/verification-0.4.md) | Network policy, TLS, download integrity and portability |

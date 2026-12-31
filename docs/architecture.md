@@ -65,6 +65,10 @@ The [format handlers](../src/stdlib/formats/mod.rs) work on portable values and 
 
 The [archive codecs](../src/stdlib/archive/codecs.rs) parse bounded buffers. A [shared tree plan](../src/stdlib/archive/plan.rs) checks names, conflicts and expanded sizes before writing. A no-replace rename publishes the staged directory. The [archive decision](decisions/0007-archives.md) covers verification, supported formats and residual risks.
 
-## Candidate components
+## SQLite
 
-See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. The [HTTP decision](decisions/0005-http.md) covers synchronous requests, origin grants and TLS. Evaluate bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).
+[SQLite operations](../src/stdlib/sqlite/mod.rs) open one connection per call. The [connection policy](../src/stdlib/sqlite/policy.rs) enforces exact database grants and limits SQL actions. The [SQLite decision](decisions/0008-sqlite.md) explains transaction ownership, rollback journals and deployment verification.
+
+## Component review
+
+See the [runtime decision](decisions/0002-common-runtime.md) for the current dependencies. The [HTTP decision](decisions/0005-http.md) covers synchronous requests, origin grants and TLS. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).
