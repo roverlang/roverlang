@@ -277,7 +277,7 @@ pub(super) fn operations() -> Vec<Operation> {
         ),
         define(
             "process.run",
-            "Run an approved file with literal args, explicit env and timeout in seconds",
+            "Run an approved file with literal args, explicit env, timeout in seconds and optional live stderr events",
             &["program", "options"],
             (&["process.execute"], "launch child"),
             &[

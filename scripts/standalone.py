@@ -86,6 +86,13 @@ def verify(work):
     assert json.loads(files) == ["sample.txt"]
     assert set(work.iterdir()) == before
 
+    # Launch the copied binary by exact path without a shell or PATH lookup.
+    shutil.copy2(REPO / "examples/process.lua", work)
+    env["ROVER_EXE"] = str(binary)
+    assert not run("check", "process.lua")
+    version = run("--allow-env=ROVER_EXE", f"--allow-exec={binary}", "run", "process.lua")
+    assert version.strip() == run("--version").strip()
+
     # These warm starts include process creation and an empty Lua execution.
     samples = []
     for _ in range(25):
