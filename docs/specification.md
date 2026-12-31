@@ -1,4 +1,4 @@
-# Roverlang v0.8 specification
+# Roverlang v0.9 specification
 
 **Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives, SQLite and MCP over stdio. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
@@ -18,6 +18,26 @@
 | `call <module.operation> --json <object>` | Invoke one operation with a JSON argument object. Accept `-` to read it from stdin |
 
 Use exit status 0 for successful execution, 1 for compilation, runtime or operation failure, and 2 for CLI misuse. In human mode, send successful output to stdout and errors to stderr. A successful `check` is silent. Script input files are read by the host. Choosing a script does not grant that script filesystem access.
+
+## Dry runs
+
+Place `--dry-run` before `call NAME --json INPUT`. Only `fs.write`, `json.write`, `fs.copy` and `fs.move` support this mode. The normal typed handler checks grants, names, source availability, destination parents, link policy and overwrite conflicts. Copy reads the bounded source. Success returns a preview envelope.
+
+```json
+{"success":true,"result":{"dry_run":true,"operation":"fs.write","effects":"write file"}}
+```
+
+A preview creates no staging files and never renames or writes. It cannot reserve a path, predict free space, verify OS write access or guarantee that a cross-volume move will succeed. Recheck the real outcome. Other registered operations return `PREVIEW_UNSUPPORTED`. Combining this flag with a script, direct command or MCP server returns usage status 2. Use `check` for syntax only.
+
+## Audit events
+
+Place `--audit` before the command to emit one JSON line on stderr per completed registry invocation. The host chooses this mode. Each record contains only registry metadata, a preview flag and a stable status.
+
+```json
+{"event":"operation","operation":"fs.write","effects":"write file","dry_run":true,"status":"OK"}
+```
+
+Status describes the handler outcome. A successful child invocation can return a nonzero child exit code. The effect description comes from the operation definition. It does not confirm publication. Non-machine failures also emit a `failure` event containing only a status. Argument decoding never includes the rejected value in a schema mismatch message. Audit mode rejects child `stream: true` before launch. The Lua `warn` global is disabled. See [audit limitations](hardening.md#audit-coverage) for data outside this log.
 
 ## MCP over stdio
 
@@ -87,7 +107,7 @@ The names in parentheses are also the structured argument keys. Optional argumen
 | `fs.copy(source, destination[, overwrite])` | Bytes copied from a regular file. Reject self-copy | Read source and write destination |
 | `fs.exists(path)` | Boolean. Only definite absence returns false | Read path |
 | `fs.mkdirs(path)` | True when a directory exists after the call. Idempotent | Write path |
-| `fs.list(path)` | Immediate entry names in UTF-8 byte order, including hidden files, excluding dot entries | Read path |
+| `fs.list(path)` | Up to 100,000 immediate entry names in UTF-8 byte order, including hidden files, excluding dot entries | Read path |
 | `fs.stat(path)` | Kind and file size in bytes where applicable. Identify final symlinks | Read path |
 | `fs.walk(path)` | Sorted relative names of regular files and directories below the root | Read root |
 | `fs.glob(pattern[, root])` | Sorted relative paths of matching regular files. Root defaults to `.` | Read root |
@@ -178,6 +198,20 @@ A script can handle errors with `local ok, result = pcall(fs.read, path)`. On fa
 - File reads, JSON reads and binary copies accept at most 8 MiB. Empty files and trailing whitespace survive unchanged. Overwrites stage a new file beside the old file, so existing permissions and hard links need not carry over. A new copy never overwrites by default.
 - Beneath a granted root, parent traversal components and link traversal are refused. `stat` and `exists` inspect a final link itself. A caller selecting a root must trust that root. Lexical `path.resolve` does no I/O but can reveal the invocation directory. Grants do not hide path strings from a script.
 
+## Script budgets
+
+| Resource | Bound and scope |
+| --- | --- |
+| Source | 8 MiB including comments for `run`, `eval` and `check`. Probe one extra byte before compiling a file |
+| Lua allocator | 64 MiB per VM including compilation. Lua may collect garbage or raise a memory error |
+| VM execution | 10,000 hook ticks at intervals of 1,000 instructions, approximately ten million instructions. Short coroutines and native calls affect accounting |
+| Time | 60 seconds from VM setup, checked cooperatively. Process and HTTP timeouts are shortened to the remaining budget |
+| Operation callbacks | 10,000 attempts per script including argument failures |
+| Arguments | Each Lua callback allows 200,000 expanded values and 16 MiB of string and key bytes in aggregate. Shared subtrees count on each visit |
+| Output | 8 MiB across `print` calls including tab separators and LF. Reject a line before writing if it exceeds the remaining budget |
+
+Instruction, output and callback exhaustion latch a failure even across a protected call. A conversion failure applies to that call. Script-wide limits do not apply to a persistent MCP session. The VM heap limit excludes Rust allocations, external libraries and child processes. See the [residual risks](hardening.md) for deployment assumptions.
+
 ## Process execution
 
 `process.run(program, options)` requires an exact `--allow-exec=PATH` grant. Windows requires an explicit `.exe`. Roverlang invokes the executable directly with the invocation directory as its working directory and stdin closed. Grant only trusted programs outside writable roots. They run with the user's OS rights.
@@ -201,7 +235,7 @@ A live event looks like this.
 
 On timeout Roverlang terminates the Unix process group or Windows job and waits for the leader. On ordinary exit it requests cleanup of remaining members. A Unix descendant can leave the group. Inherited pipes still open two seconds after leader exit cause `PROCESS_IO`. See the [supervision decision](decisions/0004-process.md).
 
-Use only trusted scripts. Isolation for hostile scripts, global CPU and memory budgets, and advanced static analysis remain future work.
+Use only trusted scripts. Apply OS-level isolation and resource limits where strict containment is required.
 
 ## HTTP and downloads
 

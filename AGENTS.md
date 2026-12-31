@@ -26,7 +26,7 @@ Write Rustdoc for public behavior and internal boundaries where a caller can mak
 
 ## Milestone verification
 
-Read both the milestone tasks and its exit criterion. Map each requirement to a test, a runnable example or recorded evidence. Repeat the check from a clean checkout and run the actual release binary on each target before checking a box. Keep implementation, verified platforms and future work distinct. After the release build, run `python3 scripts/standalone.py` for the offline acceptance check. Then run `python3 scripts/roverbench.py` to replay the [portable fixtures](docs/benchmarks.md) and capture the `ROVERBENCH` JSON line. The Python harness and its child fixture run only during verification.
+Read both the milestone tasks and its exit criterion. Map each requirement to a test, a runnable example or recorded evidence. Repeat the check from a clean checkout and run the actual release binary on each target before checking a box. Keep implementation, verified platforms and future work distinct. After the release build, run `python3 scripts/standalone.py` for the offline acceptance check. Run `python3 scripts/hardening.py` against the release candidate for budget, audit and dry-run checks. Then run `python3 scripts/roverbench.py` to replay the [portable fixtures](docs/benchmarks.md) and capture the `ROVERBENCH` JSON line. The Python harness and its child fixture run only during verification.
 
 ## Review checklist
 

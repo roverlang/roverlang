@@ -1,6 +1,6 @@
 # Architecture
 
-The [CLI](../src/main.rs) binds a [registry](../src/registry.rs) of [53 operations](../src/stdlib/mod.rs) to direct commands and single JSON requests. The [Lua adapter](../src/runtime.rs) installs the same definitions in a fresh VM. The [host context](../src/permissions.rs) supplies grants to handlers. The [MCP adapter](../src/mcp.rs) reuses the registry and one host context per session. Centralized resource budgets are planned for hardening.
+The [CLI](../src/main.rs) binds a [registry](../src/registry.rs) of [53 operations](../src/stdlib/mod.rs) to direct commands and single JSON requests. The [Lua adapter](../src/runtime.rs) installs the same definitions in a fresh VM. The [host context](../src/permissions.rs) supplies grants to handlers. The [MCP adapter](../src/mcp.rs) reuses the registry and one host context per session. [Script budgets](specification.md#script-budgets) combine VM accounting with host checks. The [hardening decision](decisions/0010-hardening.md) covers cancellation, audit and preview boundaries.
 
 ## One operation, several callers
 

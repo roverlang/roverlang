@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.8 MCP over stdio verified in development build `0.8.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.8. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.9 hardening verified in candidate `0.9.0-rc.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.9. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -103,7 +103,17 @@
 
 See the [acceptance record](verification-0.8.md) and [design decision](decisions/0009-mcp.md).
 
-**Next work** is v0.9 hardening. Audit policy boundaries, cancellation, redaction and process isolation. Define resource budgets, verify supported dry runs, record residual risks and exercise release candidates on target hardware.
+## 0.9 · Hardening and verification
+
+- [x] Apply VM and conversion budgets and propagate script deadlines.
+- [x] Check grant boundaries, queue saturation, cancellation and child process assumptions.
+- [x] Verify metadata-only audit records with synthetic secrets.
+- [x] Test supported previews and reject unimplemented dry runs.
+- [x] Record residual risks and run release candidates on Linux x86-64, macOS arm64 and Windows x86-64.
+
+See the [acceptance record](verification-0.9.md) and [operating guidance](hardening.md).
+
+**Next work** is the 1.0 checklist. Start with the compatibility contract, versioned schemas and target support matrix. Keep publication and distribution separate from candidate verification.
 
 ## 0.2–0.9 · Build out the standard library
 
