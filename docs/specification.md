@@ -1,6 +1,6 @@
-# Roverlang v0.2 specification
+# Roverlang v0.3 specification
 
-**Implemented alpha contract.** This describes the common runtime and v0.2 filesystem operations. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Implemented alpha contract.** This describes the common runtime, filesystem operations and process automation. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -126,7 +126,28 @@ A script can handle errors with `local ok, result = pcall(fs.read, path)`. On fa
 - JSON integers must fit signed 64 bits. Decimal and exponent forms use finite binary64. Object keys sort deterministically. In Lua, use `json.null` to preserve null, `json.array()` for an empty array, and `{}` for an empty object. Dense 1-based tables are arrays. Mixed keys, sparse lists, cycles and more than 64 table levels fail.
 - File reads, JSON reads and binary copies accept at most 8 MiB. Empty files and trailing whitespace survive unchanged. Overwrites stage a new file beside the old file, so existing permissions and hard links need not carry over. A new copy never overwrites by default.
 - Beneath a granted root, parent traversal components and link traversal are refused. `stat` and `exists` inspect a final link itself. A caller selecting a root must trust that root. Lexical `path.resolve` does no I/O but can reveal the invocation directory. Grants do not hide path strings from a script.
-- Process options accept `args` (array of strings), `env` (string map) and `timeout` (1–3600 whole seconds, default 30). The working directory is the invocation directory, stdin is closed, and environment inheritance is cleared. Captured streams are separately limited to 1 MiB of UTF-8. Oversize output fails explicitly. Results have `exit_code`, `signal` (Unix signal number where applicable), `timed_out`, `stdout` and `stderr`. Unavailable status fields are null.
-- A deadline stops the direct child. Descendants can outlive it. If inherited pipes remain open for more than two seconds after child exit, capture fails with `PROCESS_IO`. An executable grant trusts the program with host OS rights, its arguments and its environment. Keep program files outside writable roots.
 
-Use only trusted scripts. Process-tree containment, isolation for hostile scripts, global CPU and memory budgets, and advanced static analysis remain future work.
+## Process execution
+
+`process.run(program, options)` requires an exact `--allow-exec=PATH` grant. Windows requires an explicit `.exe`. Roverlang invokes the executable directly with the invocation directory as its working directory and stdin closed. Grant only trusted programs outside writable roots. They run with the user's OS rights.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `args` | No arguments | Literal strings, including spaces and empty strings. No shell expansion. Windows programs with custom command-line parsers can interpret quoting differently |
+| `env` | Empty map | Clear inherited variables and pass only supplied string pairs. Use `env.get` with a named grant to copy a host value. Avoid keys differing only in case on Windows |
+| `timeout` | 30 | Whole seconds from 1 through 3600 |
+| `stream` | `false` | Emit live JSON lines on Roverlang stderr and retain final capture |
+
+Empty environment names, names containing `=` and NUL in names, values or arguments fail with `INVALID_ARGUMENT`. Each stream has a separate 1 MiB UTF-8 limit. Excess output produces `LIMIT_EXCEEDED` and malformed text produces `INVALID_UTF8`. The final result contains `exit_code`, `signal` (Unix), `timed_out`, `stdout` and `stderr`. Unavailable status fields are null. Check `timed_out` before interpreting platform-specific exit codes.
+
+A live event looks like this.
+
+```json
+{"event":"process.output","stream":"stdout","text":"ready\n"}
+```
+
+`stream` identifies child `stdout` or `stderr`. Concatenate text per stream in arrival order. Chunk boundaries and ordering between streams vary. Consumers must read both host pipes concurrently. Events can reveal sensitive child output and may precede an error. Machine stdout still carries one final response.
+
+On timeout Roverlang terminates the Unix process group or Windows job and waits for the leader. On ordinary exit it requests cleanup of remaining members. A Unix descendant can leave the group. Inherited pipes still open two seconds after leader exit cause `PROCESS_IO`. See the [supervision decision](decisions/0004-process.md).
+
+Use only trusted scripts. Isolation for hostile scripts, global CPU and memory budgets, and advanced static analysis remain future work.

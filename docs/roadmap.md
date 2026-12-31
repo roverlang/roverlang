@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.2 filesystem operations verified in development build `0.2.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.2. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.3 process automation verified in development build `0.3.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.3. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -43,7 +43,17 @@
 
 **Status:** [Acceptance record](verification-0.2.md) and [implementation decisions](decisions/0003-filesystem.md).
 
-**Next work:** v0.3 process automation. Begin with fixtures for literal argument passing, exit code 7, simultaneous stdout and stderr pressure, process-tree timeouts and cleanup.
+## 0.3 · Process automation
+
+- [x] Check literal argument boundaries, exit 7, explicit environment and closed stdin.
+- [x] Drain both streams concurrently and verify exact output at the cap and explicit failure above it.
+- [x] Deliver live UTF-8 events before exit and preserve the final response.
+- [x] Verify timeout cleanup of a grandchild holding both pipes and an exclusive file lock.
+- [x] Run the standalone process example on Linux, macOS and Windows.
+
+**Status:** [Acceptance record](verification-0.3.md) and [implementation decisions](decisions/0004-process.md).
+
+**Next work:** v0.4 HTTP, TLS, REST and downloads. Begin with a local server for redirects, TLS failures, network permissions, size limits and interrupted transfers.
 
 ## 0.2–0.9 · Build out the standard library
 
