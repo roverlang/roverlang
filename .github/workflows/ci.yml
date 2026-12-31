@@ -51,3 +51,5 @@ jobs:
         run: python3 scripts/rehearse.py
       - name: Replay RoverBench fixtures and capture measurements
         run: python3 scripts/roverbench.py
+      - name: Evaluate dispatch and triage
+        run: python3 benchmarks/beta/replay.py
