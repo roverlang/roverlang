@@ -36,7 +36,7 @@ pub(super) fn join(_: &Context, input: Parts) -> Result<String> {
 
 pub(super) fn resolve(ctx: &Context, input: PathArg) -> Result<String> {
     let mut out = PathBuf::new();
-    for component in ctx.cwd.join(input.path).components() {
+    for component in ctx.grants.cwd.join(input.path).components() {
         match component {
             Component::CurDir => (),
             Component::ParentDir => {

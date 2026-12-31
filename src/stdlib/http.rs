@@ -17,7 +17,7 @@ use ureq::{
     tls::TlsConfig,
 };
 
-const LIMIT: u64 = 8 * 1024 * 1024;
+const LIMIT: u64 = crate::limits::DATA as u64;
 const MAX_HEADERS: usize = 32 * 1024;
 
 #[derive(Default, Deserialize, JsonSchema)]
@@ -125,7 +125,7 @@ fn headers(input: &BTreeMap<String, String>) -> Result<HeaderMap> {
 fn send(ctx: &Context, raw: &str, options: &Options, tls: TlsConfig) -> Result<Response<Body>> {
     let mut url = network_url(raw)?;
     let origin = url.origin();
-    if !ctx.origins.contains(&origin) {
+    if !ctx.grants.origins.contains(&origin) {
         return Err(Failure::denied());
     }
     let timeout = options.timeout.unwrap_or(30);

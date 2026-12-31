@@ -106,7 +106,7 @@ fn from_lua(
         LuaValue::Number(n) if n.is_finite() => Ok(n.into()),
         LuaValue::String(s) => Ok(budget.text(s)?.into()),
         LuaValue::Table(t) => {
-            if stack.len() >= 64 || stack.contains(&t) {
+            if stack.len() >= crate::limits::DEPTH || stack.contains(&t) {
                 return Err(Failure::invalid("Cyclic or too deeply nested table"));
             }
             stack.push(t.clone());
@@ -186,7 +186,7 @@ fn install(
                 let bytes = text.as_bytes();
                 output.check(
                     output.output.get() + line.len() + bytes.len() + usize::from(i > 0) + 1
-                        > 8 * 1024 * 1024,
+                        > crate::limits::DATA,
                 )?;
                 if i > 0 {
                     line.push(b'\t');
@@ -194,7 +194,7 @@ fn install(
                 line.extend_from_slice(&bytes);
             }
             line.push(b'\n');
-            output.check(output.output.get() + line.len() > 8 * 1024 * 1024)?;
+            output.check(output.output.get() + line.len() > crate::limits::DATA)?;
             output.output.set(output.output.get() + line.len());
             std::io::stdout()
                 .lock()
@@ -219,8 +219,8 @@ fn install(
             budget.check(budget.calls.get() >= 10_000 || ctx.checkpoint().is_err())?;
             budget.calls.set(budget.calls.get() + 1);
             let mut conversion = Conversion {
-                nodes: 200_000,
-                bytes: 16 * 1024 * 1024,
+                nodes: crate::limits::NODES,
+                bytes: crate::limits::FRAME,
             };
             let args = values
                 .into_iter()
@@ -260,11 +260,11 @@ pub fn execute(
     name: &str,
     run: bool,
 ) -> Result<()> {
-    if source.len() > 8 * 1024 * 1024 {
+    if source.len() > crate::limits::DATA {
         return Err(limit());
     }
     let end = Instant::now() + Duration::from_secs(60);
-    ctx.deadline = Some(end);
+    ctx.call.deadline = Some(end);
     let budget = Rc::new(Budget::default());
     let runtime = |e: mlua::Error| {
         if budget.spent.get() || Instant::now() >= end || matches!(e, mlua::Error::MemoryError(_)) {

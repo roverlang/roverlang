@@ -16,7 +16,7 @@ use std::{
 };
 
 const VERSION: &str = "2025-11-25";
-const MAX_FRAME: usize = 16 * 1024 * 1024;
+const MAX_FRAME: usize = crate::limits::FRAME;
 const MAX_CALLS: usize = 16;
 
 fn error(id: &Value, code: i32, message: &str) -> Value {
@@ -45,7 +45,7 @@ fn descriptor(op: &Operation) -> Value {
     });
     json!({"name":op.name,"description":op.description,"inputSchema":op.input_schema,
         "outputSchema":output,"_meta":{"roverlang/permissions":op.permissions,
-            "roverlang/effects":op.effects,"roverlang/errors":op.errors,"roverlang/example":op.example}})
+            "roverlang/dryRun":op.dry_run,"roverlang/effects":op.effects,"roverlang/errors":op.errors,"roverlang/example":op.example}})
 }
 
 fn outcome(result: Result<Value>) -> Value {
@@ -321,7 +321,11 @@ pub fn serve(mut ctx: Context, ops: Vec<Operation>) -> Result<()> {
         let catalog = &ops;
         scope.spawn(move || {
             for job in work {
-                ctx.cancellation = job.token;
+                ctx.call = crate::permissions::CallState {
+                    audit: ctx.call.audit,
+                    cancellation: job.token,
+                    ..Default::default()
+                };
                 let result = ctx
                     .checkpoint()
                     .and_then(|_| catalog[job.index].invoke(&ctx, job.args));

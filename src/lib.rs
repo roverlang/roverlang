@@ -1,4 +1,11 @@
 //! Shared execution contract. Adapters only translate values and render outcomes.
+/// Shared cross-adapter budgets. Native parsers also apply domain-specific caps.
+pub mod limits {
+    pub const DATA: usize = 8 * 1024 * 1024;
+    pub const FRAME: usize = 2 * DATA;
+    pub const NODES: usize = 200_000;
+    pub const DEPTH: usize = 64;
+}
 pub mod mcp;
 mod permissions;
 mod registry;
@@ -21,6 +28,8 @@ pub struct Failure {
     pub operation: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
     pub retryable: bool,
 }
 
@@ -31,7 +40,10 @@ impl Failure {
             message: message.into(),
             operation: String::new(),
             path: None,
-            retryable: false,
+            field: None,
+            // A busy transaction failed before commit. Transport failures
+            // and interrupted remote mutations have ambiguous outcomes.
+            retryable: code == "DB_BUSY",
         }
     }
     pub fn invalid(message: impl Into<String>) -> Self {

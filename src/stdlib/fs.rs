@@ -10,7 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::io::{Read, Write};
 
-pub(super) const MAX_BYTES: u64 = 8 * 1024 * 1024;
+pub(super) const MAX_BYTES: u64 = crate::limits::DATA as u64;
 
 /// Check the entry type before opening so an ordinary read cannot block on
 /// a named pipe. Reapply no-follow at open time in case the entry changed.
@@ -114,7 +114,7 @@ pub(super) fn store(
         Err(e) => return Err(io_error(e)),
     }
     ctx.checkpoint()?;
-    if ctx.preview {
+    if ctx.call.preview {
         return Ok(data.len() as u64);
     }
     if overwrite {

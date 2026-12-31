@@ -432,3 +432,23 @@ fn grants_are_independent_and_do_not_come_from_json() {
     );
     assert_eq!(parse(&out), json!({"success":true,"result":false}));
 }
+
+#[test]
+fn discovery_and_errors_use_public_fields_only() {
+    let ops = roverlang::registry();
+    let mut previews: Vec<_> = ops.iter().filter(|o| o.dry_run).map(|o| o.name).collect();
+    previews.sort();
+    assert_eq!(previews, ["fs.copy", "fs.move", "fs.write", "json.write"]);
+    let op = ops.iter().find(|o| o.name == "process.run").unwrap();
+    let ctx = roverlang::Context::new().unwrap();
+    for timeout in [json!(0), json!(3601), json!("private")] {
+        let err = op
+            .invoke(
+                &ctx,
+                json!({"program":"unused","options":{"timeout":timeout}}),
+            )
+            .unwrap_err();
+        assert_eq!(err.field.as_deref(), Some("options.timeout"));
+        assert!(!err.message.contains("private"));
+    }
+}

@@ -16,11 +16,20 @@ struct Root {
 
 /// Directory handles pin the selected roots for the lifetime of an invocation.
 pub struct Context {
+    pub(crate) call: CallState,
+    pub(crate) grants: Grants,
+}
+
+/// A fresh call state never replaces pinned host handles.
+#[derive(Default)]
+pub(crate) struct CallState {
     pub(crate) preview: bool,
     pub(crate) audit: bool,
     pub(crate) deadline: Option<std::time::Instant>,
     // A worker replaces only this token between calls. Grants remain pinned.
     pub(crate) cancellation: Arc<AtomicBool>,
+}
+pub(crate) struct Grants {
     pub(crate) cwd: PathBuf,
     db_reads: Vec<PathBuf>,
     db_writes: Vec<PathBuf>,
@@ -43,41 +52,41 @@ impl Context {
         let cwd = std::env::current_dir()
             .map_err(|_| Failure::new("FS_IO", "Cannot determine working directory"))?;
         Ok(Self {
-            cwd,
-            preview: false,
-            audit: false,
-            deadline: None,
-            cancellation: Arc::default(),
-            db_reads: vec![],
-            db_writes: vec![],
-            reads: vec![],
-            writes: vec![],
-            deletes: vec![],
-            variables: vec![],
-            programs: vec![],
-            origins: vec![],
+            call: CallState::default(),
+            grants: Grants {
+                cwd,
+                db_reads: vec![],
+                db_writes: vec![],
+                reads: vec![],
+                writes: vec![],
+                deletes: vec![],
+                variables: vec![],
+                programs: vec![],
+                origins: vec![],
+            },
         })
     }
 
     /// Only the launching host selects these modes. A call cannot change
     /// either choice through its arguments or MCP metadata.
     pub fn modes(&mut self, audit: bool, preview: bool) {
-        self.audit = audit;
-        self.preview = preview;
+        self.call.audit = audit;
+        self.call.preview = preview;
     }
 
     /// Nested blocking calls share the remaining script time. Standalone
     /// operations and long-lived MCP sessions retain their own timeouts.
     pub(crate) fn until(&self, local: std::time::Instant) -> std::time::Instant {
-        self.deadline.map_or(local, |end| end.min(local))
+        self.call.deadline.map_or(local, |end| end.min(local))
     }
 
     pub(crate) fn cancelled(&self) -> bool {
-        self.cancellation.load(Ordering::Acquire)
+        self.call.cancellation.load(Ordering::Acquire)
     }
 
     pub(crate) fn checkpoint(&self) -> Result<()> {
         if self
+            .call
             .deadline
             .is_some_and(|end| std::time::Instant::now() >= end)
         {
@@ -99,9 +108,9 @@ impl Context {
             "--allow-db-read" | "--allow-db-write" => {
                 let file = self.database_name(value)?;
                 if flag == "--allow-db-read" {
-                    self.db_reads.push(file);
+                    self.grants.db_reads.push(file);
                 } else {
-                    self.db_writes.push(file);
+                    self.grants.db_writes.push(file);
                 }
             }
             "--allow-net" => {
@@ -118,25 +127,25 @@ impl Context {
                         "Expected an HTTP(S) origin without a path",
                     ));
                 }
-                self.origins.push(url.origin());
+                self.grants.origins.push(url.origin());
             }
-            "--allow-env" if !value.contains('=') => self.variables.push(value.to_owned()),
+            "--allow-env" if !value.contains('=') => self.grants.variables.push(value.to_owned()),
             "--allow-exec" => {
-                let path = self.cwd.join(value);
+                let path = self.grants.cwd.join(value);
                 if !path.is_file() {
                     return Err(Failure::invalid("Expected an executable file").at(value));
                 }
-                self.programs.push(path);
+                self.grants.programs.push(path);
             }
             "--allow-read" | "--allow-write" | "--allow-delete" => {
-                let path = self.cwd.join(value);
+                let path = self.grants.cwd.join(value);
                 let dir = Dir::open_ambient_dir(&path, ambient_authority()).map_err(|_| {
                     Failure::invalid("Expected an accessible directory root").at(value)
                 })?;
                 let roots = match flag {
-                    "--allow-read" => &mut self.reads,
-                    "--allow-write" => &mut self.writes,
-                    _ => &mut self.deletes,
+                    "--allow-read" => &mut self.grants.reads,
+                    "--allow-write" => &mut self.grants.writes,
+                    _ => &mut self.grants.deletes,
                 };
                 roots.push(Root { path, dir });
             }
@@ -148,7 +157,7 @@ impl Context {
     /// Database grants select a literal file. Never interpret a database URI
     /// or let a payload redirect the host's grant through parent components.
     fn database_name(&self, raw: &str) -> Result<PathBuf> {
-        let path = self.cwd.join(raw);
+        let path = self.grants.cwd.join(raw);
         if raw.is_empty()
             || raw.contains('\0')
             || raw == ":memory:"
@@ -163,7 +172,9 @@ impl Context {
 
     pub(crate) fn database(&self, raw: &str, write: bool) -> Result<PathBuf> {
         let path = self.database_name(raw)?;
-        if !self.db_reads.contains(&path) || (write && !self.db_writes.contains(&path)) {
+        if !self.grants.db_reads.contains(&path)
+            || (write && !self.grants.db_writes.contains(&path))
+        {
             return Err(Failure::denied());
         }
         Ok(path)
@@ -175,11 +186,11 @@ impl Context {
         if raw.is_empty() || raw.contains('\0') {
             return Err(Failure::invalid("Invalid path").at(raw));
         }
-        let absolute = self.cwd.join(raw);
+        let absolute = self.grants.cwd.join(raw);
         let roots = match access {
-            Access::Read => &self.reads,
-            Access::Write => &self.writes,
-            Access::Delete => &self.deletes,
+            Access::Read => &self.grants.reads,
+            Access::Write => &self.grants.writes,
+            Access::Delete => &self.grants.deletes,
         };
         let root = roots
             .iter()
@@ -274,10 +285,10 @@ mod tests {
         let now = Instant::now();
         let later = now + Duration::from_secs(30);
         assert_eq!(ctx.until(later), later);
-        ctx.deadline = Some(now + Duration::from_secs(10));
-        assert_eq!(ctx.until(later), ctx.deadline.unwrap());
+        ctx.call.deadline = Some(now + Duration::from_secs(10));
+        assert_eq!(ctx.until(later), ctx.call.deadline.unwrap());
         assert_eq!(ctx.until(now), now);
-        ctx.deadline = Some(now);
+        ctx.call.deadline = Some(now);
         assert_eq!(ctx.checkpoint().unwrap_err().code, "LIMIT_EXCEEDED");
     }
 }

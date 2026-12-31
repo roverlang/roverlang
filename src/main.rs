@@ -90,10 +90,10 @@ fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str, preview: bool
     let mut buf = String::new();
     let input = if input == "-" {
         io::stdin()
-            .take(16 * 1024 * 1024 + 1)
+            .take(roverlang::limits::FRAME as u64 + 1)
             .read_to_string(&mut buf)
             .map_err(|_| Failure::invalid("Expected UTF-8 input").in_op(name))?;
-        if buf.len() > 16 * 1024 * 1024 {
+        if buf.len() > roverlang::limits::FRAME {
             return Err(Failure::new("LIMIT_EXCEEDED", "Input exceeds 16 MiB").in_op(name));
         }
         &buf
@@ -112,7 +112,7 @@ fn call(ctx: &Context, ops: &[Operation], name: &str, input: &str, preview: bool
 fn read_script(path: &str) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     fs::File::open(path)?
-        .take(8 * 1024 * 1024 + 1)
+        .take(roverlang::limits::DATA as u64 + 1)
         .read_to_end(&mut bytes)?;
     Ok(bytes)
 }

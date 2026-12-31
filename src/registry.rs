@@ -15,6 +15,7 @@ pub struct Operation {
     pub description: &'static str,
     pub parameters: &'static [&'static str],
     pub permissions: &'static [&'static str],
+    pub dry_run: bool,
     pub effects: &'static str,
     pub errors: Vec<&'static str>,
     pub example: Value,
@@ -50,6 +51,7 @@ pub(crate) fn define<
         parameters,
         permissions,
         effects,
+        dry_run: false,
         errors: codes,
         example,
         input_schema: json!(schemars::schema_for!(A)),
@@ -77,24 +79,72 @@ fn shape(root: &Value, schema: &Value, input: &Value) -> Result<()> {
         .and_then(|r| r.strip_prefix('#'))
         .and_then(|p| root.pointer(p))
         .unwrap_or(schema);
-    if schema["type"] == "object" {
-        let map = input
-            .as_object()
-            .ok_or_else(|| Failure::invalid("Expected a named object"))?;
-        for (k, v) in map {
-            shape(root, &schema["properties"][k], v)?;
+    let invalid = |expected: &str| Failure::invalid(format!("Expected {expected}"));
+    // Only schema-owned names may appear in diagnostic paths. Unknown
+    // properties and free-form map keys may themselves contain secrets.
+    match schema["type"].as_str() {
+        Some("object") => {
+            let map = input.as_object().ok_or_else(|| invalid("a named object"))?;
+            if let Some(fields) = schema["properties"].as_object() {
+                for (key, child) in fields {
+                    let result = if let Some(value) = map.get(key) {
+                        shape(root, child, value)
+                    } else if schema["required"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|k| k == key))
+                    {
+                        Err(invalid("a required field"))
+                    } else {
+                        Ok(())
+                    };
+                    result.map_err(|mut err| {
+                        err.field = Some(match err.field {
+                            Some(f) => format!("{key}.{f}"),
+                            None => key.clone(),
+                        });
+                        err
+                    })?;
+                }
+            }
         }
-    } else if schema["type"] == "array"
-        && let Some(items) = input.as_array()
-    {
-        for v in items {
-            shape(root, &schema["items"], v)?;
+        Some("array") => {
+            for (i, value) in input
+                .as_array()
+                .ok_or_else(|| invalid("an array"))?
+                .iter()
+                .enumerate()
+            {
+                shape(root, &schema["items"], value).map_err(|mut err| {
+                    err.field = Some(match err.field {
+                        Some(f) => format!("{i}.{f}"),
+                        None => i.to_string(),
+                    });
+                    err
+                })?;
+            }
         }
+        Some("integer") => {
+            let n = input.as_i64().ok_or_else(|| invalid("an integer"))?;
+            if schema["minimum"].as_i64().is_some_and(|min| n < min)
+                || schema["maximum"].as_i64().is_some_and(|max| n > max)
+            {
+                return Err(invalid("an integer within the schema bounds"));
+            }
+        }
+        Some("boolean") if !input.is_boolean() => return Err(invalid("a boolean")),
+        Some("string") if !input.is_string() => return Err(invalid("a string")),
+        _ => (),
     }
     Ok(())
 }
 
 impl Operation {
+    /// Opt in only when the handler checks preview before its first mutation.
+    pub(crate) fn previewable(mut self) -> Self {
+        self.dry_run = true;
+        self
+    }
+
     /// The common dispatch boundary associates even validation failures
     /// with the operation selected by the caller.
     pub fn invoke(&self, ctx: &Context, args: Value) -> Result<Value> {
@@ -103,9 +153,7 @@ impl Operation {
         let result = ctx
             .checkpoint()
             .and_then(|_| {
-                if ctx.preview
-                    && !matches!(self.name, "fs.write" | "fs.copy" | "fs.move" | "json.write")
-                {
+                if ctx.call.preview && !self.dry_run {
                     return Err(Failure::new(
                         "PREVIEW_UNSUPPORTED",
                         "No preview for this operation",
@@ -115,12 +163,12 @@ impl Operation {
                 (self.handler)(ctx, args)
             })
             .map_err(|e| e.in_op(self.name));
-        if ctx.audit {
+        if ctx.call.audit {
             // Only compile-time metadata belongs here. Even paths, option
             // names and result lengths can disclose caller-controlled data.
             use std::io::Write;
             let event = json!({"event":"operation","operation":self.name,
-                "effects":self.effects,"dry_run":ctx.preview,
+                "effects":self.effects,"dry_run":ctx.call.preview,
                 "status":result.as_ref().map_or_else(|e| e.code, |_| "OK")});
             // Failure to emit telemetry must never encourage retrying a
             // mutation that already committed.

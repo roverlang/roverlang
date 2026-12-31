@@ -108,7 +108,8 @@ pub(super) fn operations() -> Vec<Operation> {
             WRITE_ERRORS,
             json!({"source":"old.txt","destination":"new.txt"}),
             changes::move_entry,
-        ),
+        )
+        .previewable(),
         define(
             "fs.remove",
             "Delete a regular file or empty directory. Recursive removal requires true",
@@ -144,7 +145,8 @@ pub(super) fn operations() -> Vec<Operation> {
             WRITE_ERRORS,
             json!({"path":"notes.txt","text":"hello"}),
             fs::write,
-        ),
+        )
+        .previewable(),
         define(
             "fs.copy",
             "Copy a regular file up to 8 MiB, overwrite defaults to false",
@@ -156,7 +158,8 @@ pub(super) fn operations() -> Vec<Operation> {
             &["FS_NOT_FOUND", "FS_IO", "FS_EXISTS", "LIMIT_EXCEEDED"],
             json!({"source":"notes.txt","destination":"backup.txt"}),
             fs::copy,
-        ),
+        )
+        .previewable(),
         define(
             "fs.exists",
             "Check entry existence without following a final link",
@@ -270,7 +273,8 @@ pub(super) fn operations() -> Vec<Operation> {
             &["FS_NOT_FOUND", "FS_IO", "FS_EXISTS", "LIMIT_EXCEEDED"],
             json!({"path":"report.json","value":{"ok":true}}),
             data::write,
-        ),
+        )
+        .previewable(),
         define(
             "system.os",
             "Operating system of this binary",
@@ -303,7 +307,7 @@ pub(super) fn operations() -> Vec<Operation> {
             json!({}),
             |ctx: &Context, _: Empty| {
                 ctx.locate(".", crate::permissions::Access::Read)?;
-                path::text(&ctx.cwd)
+                path::text(&ctx.grants.cwd)
             },
         ),
         define(

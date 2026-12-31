@@ -29,6 +29,7 @@ struct Options {
     #[serde(default)]
     stream: bool,
     #[serde(default = "default_timeout")]
+    #[schemars(range(min = 1, max = 3600))]
     timeout: u32,
     #[serde(default)]
     env: BTreeMap<String, String>,
@@ -121,7 +122,7 @@ pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
     let options = input.options;
     // Live stream events carry raw child text on the same descriptor as
     // audit records. Refuse this combination before launching the child.
-    if ctx.audit && options.stream {
+    if ctx.call.audit && options.stream {
         return Err(Failure::invalid(
             "Live streaming conflicts with audit logging",
         ));
@@ -136,8 +137,8 @@ pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
     {
         return Err(Failure::invalid("Invalid timeout, argument or environment"));
     }
-    let path = ctx.cwd.join(&input.program);
-    if !ctx.programs.contains(&path) {
+    let path = ctx.grants.cwd.join(&input.program);
+    if !ctx.grants.programs.contains(&path) {
         return Err(Failure::denied());
     }
     #[cfg(windows)]
@@ -151,7 +152,7 @@ pub(super) fn run(ctx: &Context, input: RunArgs) -> Result<Outcome> {
     let mut command = Command::new(path);
     command
         .args(options.args)
-        .current_dir(&ctx.cwd)
+        .current_dir(&ctx.grants.cwd)
         .env_clear()
         .envs(options.env)
         .stdin(Stdio::null())

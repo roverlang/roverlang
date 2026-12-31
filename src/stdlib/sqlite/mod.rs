@@ -200,7 +200,7 @@ fn query(ctx: &Context, arg: Request) -> Result<Vec<Record>> {
     }
     let mut rows = stmt.raw_query();
     let mut records = Vec::new();
-    let mut remaining = 8 * 1024 * 1024 - 2usize;
+    let mut remaining = crate::limits::DATA - 2usize;
     while let Some(row) = rows.next().map_err(db_error)? {
         if records.len() >= 10_000 {
             return Err(limit());

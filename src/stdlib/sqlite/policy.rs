@@ -101,14 +101,14 @@ pub(super) fn open(ctx: &Context, raw: &str, write: bool) -> Result<Connection> 
         (Limit::SQLITE_LIMIT_ATTACHED, 0),
         (Limit::SQLITE_LIMIT_VARIABLE_NUMBER, 256),
         (Limit::SQLITE_LIMIT_COLUMN, 128),
-        (Limit::SQLITE_LIMIT_LENGTH, 8 * 1024 * 1024),
+        (Limit::SQLITE_LIMIT_LENGTH, crate::limits::DATA as i32),
         (Limit::SQLITE_LIMIT_SQL_LENGTH, 65536),
     ] {
         conn.set_limit(setting, value).map_err(db_error)?;
     }
     // Count work across the whole operation, including queries returning few
     // rows after a costly recursive CTE. This is not a wall-clock deadline.
-    let cancelled = ctx.cancellation.clone();
+    let cancelled = ctx.call.cancellation.clone();
     let mut ticks = 0;
     conn.progress_handler(
         1000,

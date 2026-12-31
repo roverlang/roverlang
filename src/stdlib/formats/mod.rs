@@ -12,7 +12,7 @@ use super::{
 use crate::{Context, Failure, Operation, Result, registry::define};
 use serde_json::json;
 
-const MAX_BYTES: usize = 8 * 1024 * 1024;
+const MAX_BYTES: usize = crate::limits::DATA;
 const MAX_ITEMS: usize = 100_000;
 
 fn limit() -> Failure {

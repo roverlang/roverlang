@@ -66,10 +66,11 @@ pub(super) fn move_entry(ctx: &Context, arg: Move) -> Result<bool> {
     // Reject a cycle even in preview, before a rename can report OS-specific errors.
     if directory
         && ctx
+            .grants
             .cwd
             .join(&arg.destination)
             .parent()
-            .is_some_and(|p| p.starts_with(ctx.cwd.join(&arg.source)))
+            .is_some_and(|p| p.starts_with(ctx.grants.cwd.join(&arg.source)))
     {
         return Err(Failure::invalid("Cannot move a directory into itself"));
     }
@@ -83,7 +84,7 @@ pub(super) fn move_entry(ctx: &Context, arg: Move) -> Result<bool> {
         Err(e) => return Err(io_error(e).at(&arg.destination)),
     }
     ctx.checkpoint()?;
-    if ctx.preview {
+    if ctx.call.preview {
         return Ok(true);
     }
     rename(&from, &old, &to, &new).map_err(|e| io_error(e).at(&arg.destination))?;

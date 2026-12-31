@@ -27,7 +27,7 @@ pub(super) struct WriteJson {
 /// Keep JSON documents reusable across Lua and structured callers.
 fn portable(value: Value) -> Result<Value> {
     fn visit(v: &Value, depth: usize, left: &mut usize) -> Result<()> {
-        if *left == 0 || (depth >= 64 && (v.is_array() || v.is_object())) {
+        if *left == 0 || (depth >= crate::limits::DEPTH && (v.is_array() || v.is_object())) {
             return Err(Failure::new(
                 "LIMIT_EXCEEDED",
                 "JSON exceeds portable depth or node budget",
@@ -49,7 +49,8 @@ fn portable(value: Value) -> Result<Value> {
         }
         Ok(())
     }
-    visit(&value, 0, &mut 200_000)?;
+    let mut left = crate::limits::NODES;
+    visit(&value, 0, &mut left)?;
     Ok(value)
 }
 
@@ -91,7 +92,7 @@ pub(super) fn env(ctx: &Context, arg: Env) -> Result<Option<String>> {
     if arg.name.is_empty() || arg.name.contains(['=', '\0']) {
         return Err(Failure::invalid("Invalid variable name"));
     }
-    if !ctx.variables.contains(&arg.name) {
+    if !ctx.grants.variables.contains(&arg.name) {
         return Err(Failure::denied());
     }
     std::env::var_os(arg.name)
