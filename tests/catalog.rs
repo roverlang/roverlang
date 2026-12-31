@@ -44,9 +44,75 @@ fn all_operations_agree() {
     );
     let api = parse(&invoke(dir, false, &["api", "--json"]));
     let schemas = api.as_array().unwrap();
-    assert_eq!(schemas.len(), 28);
+    assert_eq!(schemas.len(), 42);
     let version = String::from_utf8(invoke(dir, false, &["--version"]).stdout).unwrap();
     let cases = [
+        (
+            "csv.encode",
+            json!({"rows":[["雪","a,b"]]}),
+            json!("雪,\"a,b\"\n"),
+        ),
+        (
+            "csv.decode",
+            json!({"text":"雪,\"a,b\"\r\n"}),
+            json!([["雪", "a,b"]]),
+        ),
+        (
+            "yaml.encode",
+            json!({"value":{"on":"true"}}),
+            json!("{\"on\":\"true\"}"),
+        ),
+        (
+            "yaml.decode",
+            json!({"text":"name: Rover\nactive: true"}),
+            json!({"name":"Rover","active":true}),
+        ),
+        (
+            "toml.encode",
+            json!({"value":{"a":true}}),
+            json!("a = true\n"),
+        ),
+        (
+            "toml.decode",
+            json!({"text":"[a]\nx = 2"}),
+            json!({"a":{"x":2}}),
+        ),
+        (
+            "regex.is_match",
+            json!({"pattern":"^a","text":"abc"}),
+            json!(true),
+        ),
+        (
+            "regex.find_all",
+            json!({"pattern":"[0-9]+","text":"v1.23"}),
+            json!(["1", "23"]),
+        ),
+        (
+            "regex.replace",
+            json!({"pattern":"[0-9]+","text":"v1.23","replacement":"$1"}),
+            json!("v$1.$1"),
+        ),
+        (
+            "encoding.encode",
+            json!({"text":"abc","format":"base64"}),
+            json!("YWJj"),
+        ),
+        (
+            "encoding.decode",
+            json!({"text":"4142","format":"hex"}),
+            json!("AB"),
+        ),
+        (
+            "time.parse",
+            json!({"text":"1970-01-01T01:00:00+01:00"}),
+            json!(0),
+        ),
+        (
+            "time.format",
+            json!({"milliseconds":-1}),
+            json!("1969-12-31T23:59:59.999Z"),
+        ),
+        ("time.now", json!({}), Value::Null),
         (
             "fs.walk",
             json!({"path":"."}),
@@ -186,7 +252,14 @@ fn all_operations_agree() {
                 }
                 _ => parse(&out),
             };
-            if name.starts_with("fs.temp_") {
+            if name == "time.now" {
+                // Three separate launches cannot be expected to read the same tick.
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_millis() as i64;
+                assert!(actual.as_i64().unwrap().abs_diff(now) < 60_000);
+            } else if name.starts_with("fs.temp_") {
                 let created = p.join(actual.as_str().unwrap());
                 assert_eq!(created.parent(), Some(p));
                 assert!(if name == "fs.temp_file" {

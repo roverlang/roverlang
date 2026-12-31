@@ -82,6 +82,14 @@ def verify(work):
     reply = run("--allow-read=.", "call", schema["name"], "--json", json.dumps(request))
     assert json.loads(reply) == {"success": True, "result": "hello\r\n"}
 
+    # Check all six data modules together against an independent result.
+    shutil.copy2(REPO / "examples/data.lua", work)
+    assert not run("check", "data.lua")
+    assert json.loads(run("run", "data.lua")) == [{
+        "id": "001", "label": "雪", "label_base64": "6Zuq",
+        "utc": "2024-02-29T00:00:00Z",
+    }]
+
     (work / "src").mkdir()
     (work / "src" / "release.txt").write_bytes(b"abc")
     for example in ("hello.lua", "filesystem.lua", "build.lua"):

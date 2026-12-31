@@ -1,5 +1,6 @@
 mod changes;
 mod data;
+mod formats;
 mod fs;
 mod http;
 mod path;
@@ -30,7 +31,7 @@ struct Empty {}
 /// Each row owns the public name, positional order, access contract, example
 /// and handler. The compiler infers input/output schemas from the last field.
 pub(super) fn operations() -> Vec<Operation> {
-    vec![
+    let mut ops = vec![
         define(
             "http.request",
             "Send an HTTP(S) request and return status, headers and UTF-8 body",
@@ -326,5 +327,7 @@ pub(super) fn operations() -> Vec<Operation> {
             json!({"program":"./tool","options":{"args":["--version"],"timeout":5}}),
             process::run,
         ),
-    ]
+    ];
+    ops.extend(formats::operations());
+    ops
 }
