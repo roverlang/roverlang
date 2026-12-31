@@ -17,6 +17,7 @@ Usage: roverlang [grants] <command>
   --help | --version
 
 Grants (repeatable): --allow-read=DIR --allow-write=DIR --allow-delete=DIR --allow-env=NAME --allow-exec=FILE --allow-net=ORIGIN
+  --allow-db-read=FILE --allow-db-write=FILE (mutations need both database grants)
 Use trusted scripts only. Check validates syntax without executing.";
 
 fn usage() -> Failure {

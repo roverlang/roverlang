@@ -6,6 +6,7 @@ mod fs;
 mod http;
 mod path;
 mod process;
+mod sqlite;
 mod tree;
 use crate::{Context, Operation, registry::define};
 use schemars::JsonSchema;
@@ -331,5 +332,6 @@ pub(super) fn operations() -> Vec<Operation> {
     ];
     ops.extend(formats::operations());
     ops.extend(archive::operations());
+    ops.extend(sqlite::operations());
     ops
 }

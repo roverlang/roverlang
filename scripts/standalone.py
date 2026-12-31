@@ -43,6 +43,7 @@ def imports(binary):
     libraries = "\n".join(line.lower() for line in report.splitlines()
                           if line.startswith((" ", "\t")))
     assert "liblua" not in libraries and "lua5" not in libraries, report
+    assert "sqlite" not in libraries, report
     if os.name == "nt":
         assert "vcruntime" not in report.lower(), report
 
@@ -164,6 +165,20 @@ def verify(work):
         finally:
             server.shutdown()
             worker.join()
+
+    # Exercise a constraint rollback and read committed data from a second
+    # process. Only the exact database grants are supplied to the Lua script.
+    shutil.copy2(REPO / "examples/sqlite.lua", work)
+    assert not run("check", "sqlite.lua")
+    read = "--allow-db-read=tasks.db"
+    expected = [{"id": 1, "name": "Review O'Brien's build 雪", "done": 1}]
+    assert json.loads(run(read, "--allow-db-write=tasks.db", "run", "sqlite.lua")) == expected
+    request = {"path": "tasks.db", "sql": "SELECT * FROM tasks WHERE id = ?", "params": [1]}
+    reply = json.loads(run(read, "call", "sqlite.query", "--json", json.dumps(request)))
+    assert reply == {"success": True, "result": expected}
+    assert (work / "tasks.db").read_bytes().startswith(b"SQLite format 3\0")
+    version = run(read, "sqlite", "query", "tasks.db", "SELECT sqlite_version() AS version")
+    print("Bundled SQLite", json.loads(version)[0]["version"])
 
     # These warm starts include process creation and an empty Lua execution.
     samples = []

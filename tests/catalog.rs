@@ -44,7 +44,7 @@ fn all_operations_agree() {
     );
     let api = parse(&invoke(dir, false, &["api", "--json"]));
     let schemas = api.as_array().unwrap();
-    assert_eq!(schemas.len(), 50);
+    assert_eq!(schemas.len(), 53);
     let version = String::from_utf8(invoke(dir, false, &["--version"]).stdout).unwrap();
     let cases = [
         (

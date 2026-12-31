@@ -13,6 +13,8 @@ struct Root {
 /// Directory handles pin the selected roots for the lifetime of an invocation.
 pub struct Context {
     pub(crate) cwd: PathBuf,
+    db_reads: Vec<PathBuf>,
+    db_writes: Vec<PathBuf>,
     reads: Vec<Root>,
     writes: Vec<Root>,
     deletes: Vec<Root>,
@@ -33,6 +35,8 @@ impl Context {
             .map_err(|_| Failure::new("FS_IO", "Cannot determine working directory"))?;
         Ok(Self {
             cwd,
+            db_reads: vec![],
+            db_writes: vec![],
             reads: vec![],
             writes: vec![],
             deletes: vec![],
@@ -49,6 +53,14 @@ impl Context {
             return Err(Failure::invalid("Empty grant"));
         }
         match flag {
+            "--allow-db-read" | "--allow-db-write" => {
+                let file = self.database_name(value)?;
+                if flag == "--allow-db-read" {
+                    self.db_reads.push(file);
+                } else {
+                    self.db_writes.push(file);
+                }
+            }
             "--allow-net" => {
                 let url = network_url(value)?;
                 // A path on a grant could imply narrower authority than we enforce.
@@ -88,6 +100,30 @@ impl Context {
             _ => return Err(Failure::invalid("Unknown grant or invalid name")),
         }
         Ok(())
+    }
+
+    /// Database grants select a literal file. Never interpret a database URI
+    /// or let a payload redirect the host's grant through parent components.
+    fn database_name(&self, raw: &str) -> Result<PathBuf> {
+        let path = self.cwd.join(raw);
+        if raw.is_empty()
+            || raw.contains('\0')
+            || raw == ":memory:"
+            || raw.starts_with("file:")
+            || path.file_name().is_none()
+            || path.components().any(|c| c == Component::ParentDir)
+        {
+            return Err(Failure::invalid("Expected a literal database file path"));
+        }
+        Ok(path)
+    }
+
+    pub(crate) fn database(&self, raw: &str, write: bool) -> Result<PathBuf> {
+        let path = self.database_name(raw)?;
+        if !self.db_reads.contains(&path) || (write && !self.db_writes.contains(&path)) {
+            return Err(Failure::denied());
+        }
+        Ok(path)
     }
 
     /// Select a root by component prefix *before* probing the filesystem.
