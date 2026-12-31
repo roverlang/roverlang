@@ -7,6 +7,15 @@ use std::{
     process::ExitCode,
 };
 
+/// A committed operation cannot be retried just because delivery failed.
+fn emit(args: std::fmt::Arguments<'_>) -> Result<()> {
+    let mut out = io::stdout().lock();
+    writeln!(out, "{args}")
+        .and_then(|_| out.flush())
+        .map_err(|_| Failure::new("OUTPUT_IO", "Cannot deliver result"))
+}
+macro_rules! line { ($($arg:tt)*) => {emit(format_args!($($arg)*))?}; }
+
 const HELP: &str = "Roverlang — portable automation with embedded Lua
 
 Usage: roverlang [grants] [--audit] [--dry-run] <command>
@@ -39,13 +48,13 @@ fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()>
     }
     if machine {
         if filter.is_some_and(|f| f.contains('.')) {
-            println!("{}", json!(selected[0]));
+            line!("{}", json!(selected[0]));
         } else {
-            println!("{}", json!(selected));
+            line!("{}", json!(selected));
         }
     } else {
         for op in selected {
-            println!(
+            line!(
                 "{}({})  {}  {:?}",
                 op.name,
                 op.parameters
@@ -66,7 +75,7 @@ fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()>
                 op.permissions
             );
             if filter.is_some() {
-                println!("  roverlang call {} --json '{}'", op.name, op.example);
+                line!("  roverlang call {} --json '{}'", op.name, op.example);
             }
         }
     }
@@ -113,9 +122,9 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
     match args {
         [action] if action == "mcp" => roverlang::mcp::serve(ctx, ops)?,
         [flag] if flag == "--version" || flag == "-V" => {
-            println!("roverlang {}", env!("CARGO_PKG_VERSION"))
+            line!("roverlang {}", env!("CARGO_PKG_VERSION"))
         }
-        [flag] if flag == "--help" || flag == "-h" => println!("{HELP}"),
+        [flag] if flag == "--help" || flag == "-h" => line!("{HELP}"),
         [action, source] if matches!(action.as_str(), "run" | "check" | "eval") => {
             let (bytes, name) = if action == "eval" {
                 (source.as_bytes().to_vec(), "eval")
@@ -132,7 +141,7 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
             runtime::execute(ctx, ops, bytes, name, action != "check")?;
         }
         [action] if action == "guide" => {
-            println!(
+            line!(
                 "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans. A ? marks an optional argument.\nLua uses json.null and json.array() for null and empty arrays."
             );
             inspect(&ops, None, false)?;
@@ -174,7 +183,7 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
                 Value::String(s) => io::stdout()
                     .write_all(s.as_bytes())
                     .map_err(|_| Failure::new("OUTPUT_IO", "Cannot write result").in_op(op.name))?,
-                other => println!("{other}"),
+                other => line!("{other}"),
             }
         }
         _ => return Err(usage()),
@@ -188,7 +197,7 @@ fn main() -> ExitCode {
         .map(|s| s.into_string())
         .collect::<std::result::Result<Vec<_>, _>>();
     let Ok(args) = args else {
-        eprintln!("Expected UTF-8 arguments");
+        let _ = writeln!(io::stderr(), "Expected UTF-8 arguments");
         return ExitCode::from(2);
     };
     let n = args
@@ -225,19 +234,29 @@ fn main() -> ExitCode {
             }
             _ => Err(usage()),
         })
-        .map(|value| println!("{}", json!({"success":true,"result":value})))
+        .and_then(|value| emit(format_args!("{}", json!({"success":true,"result":value}))))
     } else {
         ctx.and_then(|c| dispatch(c, command))
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            if json_error {
-                println!("{}", json!({"success":false,"error":e}));
+            if e.code == "OUTPUT_IO" {
+                let _ = writeln!(
+                    io::stderr(),
+                    "{}",
+                    json!({"event":"failure","status":"OUTPUT_IO"})
+                );
+            } else if json_error {
+                let _ = emit(format_args!("{}", json!({"success":false,"error":e})));
             } else if audit {
-                eprintln!("{}", json!({"event":"failure","status":e.code}));
+                let _ = writeln!(
+                    io::stderr(),
+                    "{}",
+                    json!({"event":"failure","status":e.code})
+                );
             } else {
-                eprintln!("{e}");
+                let _ = writeln!(io::stderr(), "{e}");
             }
             ExitCode::from(if e.code == "USAGE" { 2 } else { 1 })
         }

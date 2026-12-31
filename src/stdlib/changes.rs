@@ -62,7 +62,17 @@ pub(super) fn move_entry(ctx: &Context, arg: Move) -> Result<bool> {
     // must not degrade into a copy followed by an unrelated deletion.
     ctx.locate(&arg.source, Access::Read)?;
     ctx.locate(&arg.destination, Access::Write)?;
-    let (from, old, _) = source(ctx, &arg.source)?;
+    let (from, old, directory) = source(ctx, &arg.source)?;
+    // Reject a cycle even in preview, before a rename can report OS-specific errors.
+    if directory
+        && ctx
+            .cwd
+            .join(&arg.destination)
+            .parent()
+            .is_some_and(|p| p.starts_with(ctx.cwd.join(&arg.source)))
+    {
+        return Err(Failure::invalid("Cannot move a directory into itself"));
+    }
     let (to, new) = parent(ctx, &arg.destination, Access::Write)?;
     // Give aliases and existing directories a consistent error even where
     // the OS treats a case-only rename as success. The syscall still enforces

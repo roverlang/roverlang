@@ -24,23 +24,56 @@ pub(super) struct WriteJson {
     overwrite: bool,
 }
 
+/// Keep JSON documents reusable across Lua and structured callers.
+fn portable(value: Value) -> Result<Value> {
+    fn visit(v: &Value, depth: usize, left: &mut usize) -> Result<()> {
+        if *left == 0 || (depth >= 64 && (v.is_array() || v.is_object())) {
+            return Err(Failure::new(
+                "LIMIT_EXCEEDED",
+                "JSON exceeds portable depth or node budget",
+            ));
+        }
+        *left -= 1;
+        match v {
+            Value::Object(m) => {
+                for child in m.values() {
+                    visit(child, depth + 1, left)?;
+                }
+            }
+            Value::Array(a) => {
+                for child in a {
+                    visit(child, depth + 1, left)?;
+                }
+            }
+            _ => (),
+        }
+        Ok(())
+    }
+    visit(&value, 0, &mut 200_000)?;
+    Ok(value)
+}
+
 pub(super) fn encode(_: &Context, arg: JsonValue) -> Result<String> {
-    Ok(arg.value.to_string())
+    Ok(portable(arg.value)?.to_string())
 }
 pub(super) fn decode(_: &Context, arg: Text) -> Result<Value> {
-    crate::parse_json(&arg.text)
+    portable(crate::parse_json(&arg.text)?)
 }
 /// Reuse the text reader so that parsing JSON cannot bypass read grants,
 /// input limits or UTF-8 validation.
 pub(super) fn read(ctx: &Context, arg: PathArg) -> Result<Value> {
-    crate::parse_json(&fs::read(ctx, arg)?)
+    portable(crate::parse_json(&fs::read(ctx, arg)?)?)
 }
 pub(super) fn write(ctx: &Context, arg: WriteJson) -> Result<u64> {
+    let text = portable(arg.value)?.to_string();
+    if text.len() as u64 > fs::MAX_BYTES {
+        return Err(Failure::new("LIMIT_EXCEEDED", "JSON file exceeds 8 MiB"));
+    }
     fs::write(
         ctx,
         fs::WriteArgs {
             path: arg.path,
-            text: arg.value.to_string(),
+            text,
             overwrite: arg.overwrite,
         },
     )

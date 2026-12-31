@@ -69,6 +69,31 @@ pub(crate) fn define<
     }
 }
 
+/// Serde also accepts sequences for nested named structs. Follow the
+/// generated object and array shapes before dispatch, including local refs.
+fn shape(root: &Value, schema: &Value, input: &Value) -> Result<()> {
+    let schema = schema["$ref"]
+        .as_str()
+        .and_then(|r| r.strip_prefix('#'))
+        .and_then(|p| root.pointer(p))
+        .unwrap_or(schema);
+    if schema["type"] == "object" {
+        let map = input
+            .as_object()
+            .ok_or_else(|| Failure::invalid("Expected a named object"))?;
+        for (k, v) in map {
+            shape(root, &schema["properties"][k], v)?;
+        }
+    } else if schema["type"] == "array"
+        && let Some(items) = input.as_array()
+    {
+        for v in items {
+            shape(root, &schema["items"], v)?;
+        }
+    }
+    Ok(())
+}
+
 impl Operation {
     /// The common dispatch boundary associates even validation failures
     /// with the operation selected by the caller.
@@ -86,6 +111,7 @@ impl Operation {
                         "No preview for this operation",
                     ));
                 }
+                shape(&self.input_schema, &self.input_schema, &args)?;
                 (self.handler)(ctx, args)
             })
             .map_err(|e| e.in_op(self.name));

@@ -65,10 +65,25 @@ impl std::fmt::Display for Failure {
 /// The JSON parser remains responsible for validating the complete grammar.
 pub fn parse_json(text: &str) -> Result<serde_json::Value> {
     let bytes = text.as_bytes();
+    // Check decoded keys before Value collapses duplicate fields. Only
+    // object frames need a set. Serde still validates the full grammar.
+    let mut objects = Vec::<std::collections::BTreeSet<String>>::new();
     let mut i = 0;
     while i < bytes.len() {
         match bytes[i] {
+            b'{' => {
+                if objects.len() >= 128 {
+                    return Err(Failure::new("INVALID_JSON", "Excessive nesting"));
+                }
+                objects.push(Default::default());
+                i += 1;
+            }
+            b'}' => {
+                objects.pop();
+                i += 1;
+            }
             b'"' => {
+                let start = i;
                 i += 1;
                 while i < bytes.len() && bytes[i] != b'"' {
                     if bytes[i] == b'\\' {
@@ -77,6 +92,14 @@ pub fn parse_json(text: &str) -> Result<serde_json::Value> {
                     i += 1;
                 }
                 i += 1;
+                if let Some(tail) = text.get(i..)
+                    && tail.trim_start().starts_with(':')
+                    && let Some(keys) = objects.last_mut()
+                    && let Ok(key) = serde_json::from_str::<String>(&text[start..i])
+                    && !keys.insert(key)
+                {
+                    return Err(Failure::new("INVALID_JSON", "Duplicate object key"));
+                }
             }
             b'-' | b'0'..=b'9' => {
                 let start = i;

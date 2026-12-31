@@ -93,9 +93,6 @@ pub(super) fn store(
             if !meta.is_file() {
                 return Err(Failure::new("FS_IO", "Expected a regular file"));
             }
-            if ctx.preview && !overwrite {
-                return Err(Failure::new("FS_EXISTS", "Destination exists"));
-            }
             if let Some(src) = source {
                 // Compare metadata from open handles, including case aliases
                 // and hard links. Windows needs handles for file identifiers.
@@ -108,6 +105,9 @@ pub(super) fn store(
                 if (src.dev(), src.ino()) == (dst.dev(), dst.ino()) {
                     return Err(Failure::invalid("Cannot copy onto the source"));
                 }
+            }
+            if !overwrite {
+                return Err(Failure::new("FS_EXISTS", "Destination exists"));
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
