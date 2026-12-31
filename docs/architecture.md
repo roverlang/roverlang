@@ -1,0 +1,58 @@
+# Architecture
+
+Milestone 0 has one small host in [src/main.rs](../src/main.rs). It embeds Lua, reads source, compiles it, and optionally runs it. This document describes the target design. Add modules as their first consumer lands.
+
+## One operation, several callers
+
+```mermaid
+flowchart TD
+    Lua[Lua functions] --> Registry
+    CLI[CLI commands] --> Registry
+    JSON[JSON calls] --> Registry
+    MCP[MCP over stdio] --> Registry
+    Registry[Operation registry] --> Validate[Decode and validate typed arguments]
+    Validate --> Policy[Check capabilities and limits]
+    Policy --> Handler[Native Rust handler]
+    Handler --> Result[Typed result or stable error]
+    Result --> Adapter[Return through the calling adapter]
+    Registry --> Docs[Help, agent guide, schemas and examples]
+```
+
+An adapter owns its wire format. It cannot grant permissions or implement operations independently. A Rust API error has a stable code, operation name and structured context. Translate it once per adapter. Keep raw platform errors available for diagnosis without making callers parse them.
+
+## Rust module boundaries
+
+| Area | Owns | Dependency rule |
+| --- | --- | --- |
+| `main.rs` and `cli/` | Parse flags, choose a command, map exit codes | Keep host operations out of argument parsing |
+| `core/` | Context, portable values, results, errors and cancellation | No Lua or transport types |
+| `registry/` | Operation definitions, schema generation, dispatch and examples | Reject duplicate names and missing policy metadata |
+| `permissions/` | Grants, path boundaries, budgets and effect recording | Default deny host access. No interactive grants during agent calls |
+| `stdlib/` | Native implementations by module | Access external resources through the authorized context |
+| `runtime/` | Lua state, type conversion, bindings and hooks | Restrict libraries and load text source only |
+| `protocol/` | JSON calls, then MCP over stdio | Keep logs off protocol stdout |
+
+Start with a single crate. Extract `lib.rs` when dispatch needs a second caller. Keep the public function signatures independent of the choice of interpreter.
+
+## First implementation example
+
+Define `fs.read` with a typed `ReadArgs { path }`, string output, required `filesystem.read` capability and the errors in the [specification](specification.md). Use one descriptor for its CLI argument name, Lua position, schema, examples and documentation. Derive serializable types and schemas where possible. Consider Serde and a schema generator at that point.
+
+1. Parse the adapter input into the same arguments. Reject unknown fields and avoid lossy coercion.
+2. Resolve relative paths against the invocation directory. Authorize the requested resource before opening it. Keep the caller's spelling for diagnostics.
+3. Read through a bounded reader. Decode strict UTF-8. Preserve whitespace and line endings.
+4. Return the text or a typed error. Render as a Lua string, CLI text or JSON value.
+5. Test the same fixture through every adapter. Verify refusal outside an allowed root and absence of unauthorized effects.
+
+## Trust boundaries
+
+- **Milestone 0** accepts trusted text source. The initial loader reads the file named by the user. Lua has selected computation libraries, with raw OS, file, module and debug interfaces omitted. This is not a sandbox.
+- **Host operations** require an explicit policy supplied by the caller outside the script. Restrict granted roots, reject traversal and link escapes, and address races between validation and access. Use handle-relative operations where available. Fail closed if a boundary cannot be enforced.
+- **Subprocesses** can exercise the user's OS permissions. Keep execution disabled by default, pass argument vectors directly, limit inherited environment and restrict executable resolution. An allowed program can do more than the Lua host permits. Use OS isolation for hostile code.
+- **Budgets** must account for Lua execution, native allocations, output, blocking I/O, network requests and process trees. A Lua hook alone cannot interrupt every host call.
+- **Network and archives** require explicit policies for redirects, destination addresses, extraction paths and expanded sizes. Record effects without storing secrets or file contents in audit logs.
+- **Persistent clients** get separate request state, clear cancellation behavior and no shared mutable Lua globals by default. A protocol message cannot expand its own grants.
+
+## Candidate components
+
+The only direct dependency today is `mlua`. Evaluate `clap` for CLI parsing, Serde for structured data, `ureq` with Rustls for synchronous HTTP, `walkdir` and `globset` for trees, and bundled SQLite through `rusqlite`. Measure size, licensing, portability and update burden before adding any dependency. See the [foundation decision](decisions/0001-foundation.md).

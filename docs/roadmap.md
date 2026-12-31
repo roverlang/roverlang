@@ -1,0 +1,61 @@
+# Roadmap to 1.0
+
+**Current stage:** Milestone 0, development build `0.1.0-alpha.1`. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.1. Check off work only when its tests and documentation are in the repository.
+
+## Milestone 0 · Foundation
+
+- [x] Create the independent private repository and select BSD-3-Clause.
+- [x] Record the vision, design decisions, architecture, contributor guidance and release plan.
+- [x] Compile Lua 5.5 into the Rust executable and run [hello.lua](../examples/hello.lua).
+- [x] Add syntax-only checking, CLI error handling and integration tests.
+- [x] Configure [CI](../.github/workflows/ci.yml) for Linux, macOS and Windows. Each job runs tests and the release executable.
+
+## First operation
+
+**Next change: implement `fs.read` end to end.** Use this one operation to validate the architecture before expanding the catalog.
+
+1. Define the operation descriptor, typed arguments, text result, stable error, invocation context and required read access.
+2. Implement a bounded UTF-8 read with explicit read roots and no implicit access to the working directory.
+3. Expose one handler through Lua, the CLI and JSON. Generate `api fs.read --json` and its example from the descriptor.
+4. Feed each adapter the same temporary fixture. Compare results for spaces and Unicode in paths, empty text, CRLF, missing files, bad UTF-8, denied paths and link escapes.
+5. Verify the denied case reveals no content or existence information. Verify structured errors and process exit status. Update the README with a runnable example.
+
+## 0.1 · Common runtime
+
+- [ ] Deliver the first operation and its adapter parity tests.
+- [ ] Add `eval`, `guide`, `api`, `call`, explicit grants and machine-readable diagnostics.
+- [ ] Implement all 20 [catalog operations](specification.md#operation-catalog) in six modules. Review every schema and permission.
+- [ ] Provide runnable filesystem and build examples. Add a task that creates a JSON report in a temporary directory.
+- [ ] Exercise the same scripts in all three OS jobs. Record CPU, binary size, startup and runtime dependencies.
+- [ ] Confirm an agent can discover and execute a task offline using just the binary and the task description.
+
+**Exit criterion:** the documented examples pass from a clean checkout and a standalone executable. Each operation has one handler, three adapters and tests for success, failure and access control where applicable.
+
+## 0.2–0.9 · Build out the standard library
+
+| Release | Scope | Evidence required to finish |
+| --- | --- | --- |
+| 0.2 | File trees, globbing, temporary files, moves and deletion | Fixture trees with Unicode, hidden files, nested directories, links and denied targets. A missing source never reports success |
+| 0.3 | Process streaming, timeouts, argument handling and environment | Child fixtures echo literal arguments, exit 7, fill both pipes and time out. Verify cleanup and complete output or explicit limits |
+| 0.4 | HTTP, TLS, REST and downloads | Local test server covers redirects, failed TLS, network policy, size limits and interrupted downloads |
+| 0.5 | CSV, YAML, TOML, regex, encoding and time | Round-trip fixtures for supported values. Explicit errors for malformed or unrepresentable input |
+| 0.6 | ZIP, TAR, GZIP and file hashes | Round trips, checksum failure, traversal rejection and bounded extraction tested on each OS |
+| 0.7 | Bundled SQLite and persistence | Transactions, rollback, bound parameters and access controls verified on a machine without SQLite installed |
+| 0.8 | MCP over stdio, discovery, validation and agent diagnostics | A client discovers schemas, performs a call, handles failure and cancels. Transport grants cannot exceed process policy. Run RoverBench |
+| 0.9 | Hardening, audit, resource budgets and platform coverage | Test policy boundaries, cancellation, secret redaction, process isolation assumptions and supported dry runs. Record residual risks and run release candidates on target hardware |
+
+Permissions and diagnostics evolve with each module. Hardening reviews the whole system. Keep the library focused on common operations. Roughly 100–150 operations is a planning estimate, not a release requirement.
+
+## 1.0 · Stable release checklist
+
+- [ ] Freeze versioned schemas, stable errors and operation semantics. Document deprecation, migration and compatibility policies.
+- [ ] Publish a support table with minimum OS and runtime library versions. Test Windows, macOS and Linux on x86-64 and ARM64. Document any reduction in scope before announcing support.
+- [ ] Verify freshly packaged binaries offline without Lua, Cargo or an external package manager. Exercise each documented interface and example.
+- [ ] Complete the security review. Document trust assumptions, permission defaults, limitations and a private vulnerability reporting channel.
+- [ ] Review [benchmark results](benchmarks.md) and explain missed targets. Resolve all false-success cases.
+- [ ] Produce versioned artifacts, checksums, signatures, BSD-3-Clause text and required third-party notices. Rehearse installation, upgrade and rollback.
+- [ ] Prepare the changelog, API reference, agent guide, quick start and release notes. Confirm distribution audience separately. A release does not change repository visibility.
+
+## Planning estimate
+
+For one focused developer, allow the first week for foundation and the registry, week two for the initial library, weeks 3–4 for files, processes and networking, and weeks 5–8 for more batteries. Budget weeks 9–12 for agent integration and compatibility. Months 4–6 are a provisional window for hardening and release preparation. Re-estimate after the first operation and the first cross-platform benchmark.
