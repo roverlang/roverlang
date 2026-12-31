@@ -15,6 +15,7 @@ pub struct Context {
     pub(crate) cwd: PathBuf,
     reads: Vec<Root>,
     writes: Vec<Root>,
+    deletes: Vec<Root>,
     pub(crate) variables: Vec<String>,
     pub(crate) programs: Vec<PathBuf>,
 }
@@ -22,6 +23,7 @@ pub struct Context {
 pub(crate) enum Access {
     Read,
     Write,
+    Delete,
 }
 
 impl Context {
@@ -32,6 +34,7 @@ impl Context {
             cwd,
             reads: vec![],
             writes: vec![],
+            deletes: vec![],
             variables: vec![],
             programs: vec![],
         })
@@ -52,15 +55,15 @@ impl Context {
                 }
                 self.programs.push(path);
             }
-            "--allow-read" | "--allow-write" => {
+            "--allow-read" | "--allow-write" | "--allow-delete" => {
                 let path = self.cwd.join(value);
                 let dir = Dir::open_ambient_dir(&path, ambient_authority()).map_err(|_| {
                     Failure::invalid("Expected an accessible directory root").at(value)
                 })?;
-                let roots = if flag == "--allow-read" {
-                    &mut self.reads
-                } else {
-                    &mut self.writes
+                let roots = match flag {
+                    "--allow-read" => &mut self.reads,
+                    "--allow-write" => &mut self.writes,
+                    _ => &mut self.deletes,
                 };
                 roots.push(Root { path, dir });
             }
@@ -79,6 +82,7 @@ impl Context {
         let roots = match access {
             Access::Read => &self.reads,
             Access::Write => &self.writes,
+            Access::Delete => &self.deletes,
         };
         let root = roots
             .iter()

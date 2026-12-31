@@ -77,6 +77,15 @@ def verify(work):
     report = json.loads((work / "out/report.json").read_text(encoding="utf-8"))
     assert report["files"] == [{"name": "release.txt", "bytes": 3}]
 
+    # Exercise removal only in this isolated directory. The example creates
+    # a unique subtree and must leave the pre-existing inventory intact.
+    shutil.copy2(REPO / "examples/tree.lua", work)
+    before = set(work.iterdir())
+    assert not run("check", "tree.lua")
+    files = run("--allow-read=.", "--allow-write=.", "--allow-delete=.", "run", "tree.lua")
+    assert json.loads(files) == ["sample.txt"]
+    assert set(work.iterdir()) == before
+
     # These warm starts include process creation and an empty Lua execution.
     samples = []
     for _ in range(25):

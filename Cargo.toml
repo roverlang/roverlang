@@ -1,6 +1,6 @@
 [package]
 name = "roverlang"
-version = "0.1.0-alpha.2"
+version = "0.2.0-alpha.1"
 edition = "2024"
 license = "BSD-3-Clause"
 repository = "https://github.com/urban233/roverlang"
@@ -8,6 +8,8 @@ description = "Portable automation for humans and AI agents with embedded Lua"
 publish = false
 
 [dependencies]
+glob = "0.3.4"
+uuid = { version = "1", features = ["v4"] }
 cap-fs-ext = "4.0.3"
 cap-std = "4.0.3"
 cap-tempfile = "4.0.3"
@@ -22,3 +24,9 @@ lto = "thin"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }

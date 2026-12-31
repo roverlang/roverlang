@@ -16,6 +16,7 @@ fn invoke(dir: &Path, grants: bool, args: &[&str]) -> Output {
         cmd.args([
             "--allow-read=.",
             "--allow-write=.",
+            "--allow-delete=.",
             "--allow-env=ROVER_TEST",
         ])
         .arg(format!("--allow-exec={BIN}"));
@@ -31,7 +32,7 @@ fn parse(output: &Output) -> Value {
 /// Discover argument order from the schema like an agent would, then verify
 /// both returned values and effects against hand-written expectations.
 #[test]
-fn all_twenty_operations_agree() {
+fn all_operations_agree() {
     let tmp = tempfile::tempdir().unwrap();
     let dir = tmp.path();
     // macOS may resolve /var as /private/var and Windows canonicalize
@@ -43,9 +44,27 @@ fn all_twenty_operations_agree() {
     );
     let api = parse(&invoke(dir, false, &["api", "--json"]));
     let schemas = api.as_array().unwrap();
-    assert_eq!(schemas.len(), 20);
+    assert_eq!(schemas.len(), 26);
     let version = String::from_utf8(invoke(dir, false, &["--version"]).stdout).unwrap();
     let cases = [
+        (
+            "fs.walk",
+            json!({"path":"."}),
+            json!([".hidden", "input.json", "src"]),
+        ),
+        (
+            "fs.glob",
+            json!({"pattern":"**/*.json"}),
+            json!(["input.json"]),
+        ),
+        ("fs.temp_file", json!({"path":"."}), Value::Null),
+        ("fs.temp_dir", json!({"path":"."}), Value::Null),
+        (
+            "fs.move",
+            json!({"source":"src","destination":"out"}),
+            json!(true),
+        ),
+        ("fs.remove", json!({"path":"src"}), json!(true)),
         ("fs.read", json!({"path":"src"}), json!("abc")),
         ("fs.write", json!({"path":"out","text":"xyz"}), json!(3)),
         (
@@ -156,16 +175,34 @@ fn all_twenty_operations_agree() {
                     );
                 }
                 assert!(!p.join("out").exists());
+                assert!(p.join("src").exists());
             }
             let out = invoke(p, true, args);
             assert!(out.status.success(), "{name} {out:?}");
             let actual = match i {
                 0 => parse(&out)["result"].clone(),
-                1 if expected.is_string() => json!(String::from_utf8(out.stdout).unwrap()),
+                1 if expected.is_string() || name.starts_with("fs.temp_") => {
+                    json!(String::from_utf8(out.stdout).unwrap())
+                }
                 _ => parse(&out),
             };
-            assert_eq!(actual, expected, "{name} adapter {i}");
+            if name.starts_with("fs.temp_") {
+                let created = p.join(actual.as_str().unwrap());
+                assert_eq!(created.parent(), Some(p));
+                assert!(if name == "fs.temp_file" {
+                    created.is_file()
+                } else {
+                    created.is_dir()
+                });
+            } else {
+                assert_eq!(actual, expected, "{name} adapter {i}");
+            }
             match name {
+                "fs.move" => {
+                    assert!(!p.join("src").exists());
+                    assert_eq!(fs::read(p.join("out")).unwrap(), b"abc");
+                }
+                "fs.remove" => assert!(!p.join("src").exists()),
                 "fs.write" => assert_eq!(fs::read(p.join("out")).unwrap(), b"xyz"),
                 "fs.copy" => assert_eq!(fs::read(p.join("out")).unwrap(), b"abc"),
                 "json.write" => assert_eq!(fs::read(p.join("out")).unwrap(), b"[true]"),

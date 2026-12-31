@@ -1,7 +1,9 @@
+mod changes;
 mod data;
 mod fs;
 mod path;
 mod process;
+mod tree;
 use crate::{Context, Operation, registry::define};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -28,6 +30,63 @@ struct Empty {}
 /// and handler. The compiler infers input/output schemas from the last field.
 pub(super) fn operations() -> Vec<Operation> {
     vec![
+        define(
+            "fs.glob",
+            "Match regular files relative to root (default .) with / and **",
+            &["pattern", "root"],
+            (READ, "read tree"),
+            READ_ERRORS,
+            json!({"pattern":"**/*.rs","root":"src"}),
+            tree::glob,
+        ),
+        define(
+            "fs.temp_file",
+            "Create an exclusive temporary file in a directory and return its path",
+            &["path"],
+            (WRITE, "create file"),
+            WRITE_ERRORS,
+            json!({"path":"."}),
+            changes::temp_file,
+        ),
+        define(
+            "fs.temp_dir",
+            "Create a unique temporary directory and return its path",
+            &["path"],
+            (WRITE, "create directory"),
+            WRITE_ERRORS,
+            json!({"path":"."}),
+            changes::temp_dir,
+        ),
+        define(
+            "fs.move",
+            "Rename a file or directory without replacing the destination",
+            &["source", "destination"],
+            (
+                &["filesystem.read", "filesystem.delete", "filesystem.write"],
+                "move entry",
+            ),
+            WRITE_ERRORS,
+            json!({"source":"old.txt","destination":"new.txt"}),
+            changes::move_entry,
+        ),
+        define(
+            "fs.remove",
+            "Delete a regular file or empty directory. Recursive removal requires true",
+            &["path", "recursive"],
+            (&["filesystem.delete"], "delete entries"),
+            READ_ERRORS,
+            json!({"path":"old.txt"}),
+            tree::remove,
+        ),
+        define(
+            "fs.walk",
+            "Sorted relative files and directories without following links",
+            &["path"],
+            (READ, "read tree"),
+            READ_ERRORS,
+            json!({"path":"."}),
+            tree::walk,
+        ),
         define(
             "fs.read",
             "Read a UTF-8 file verbatim (up to 8 MiB)",
