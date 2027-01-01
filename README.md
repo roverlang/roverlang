@@ -204,6 +204,7 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
 | [Specification](docs/specification.md) | v0.13 commands, 53 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
+| [0.10–0.13 verification](docs/verification-0.10-0.13.md) | Model trials, advanced workflows, resilience and six-platform measurements |
 | [0.9.x verification](docs/verification-0.9.x.md) | Regression fixes, script inputs, cross-platform contracts and packaging |
 | [v0.9 acceptance record](docs/verification-0.9.md) | Resource limits, audit output, cancellation, dry runs and residual risks |
 | [v0.8 acceptance record](docs/verification-0.8.md) | MCP client tests, cancellation and RoverBench results |

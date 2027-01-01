@@ -1,0 +1,333 @@
+{
+  "arch": "ARM64",
+  "attempts": 1,
+  "ci_run": 53061796217,
+  "commit": "77e4288",
+  "cpu": "ARMv8 (64-bit) Family 8 Model D49 Revision   0, MICROSOFT CORPORATION",
+  "mode": "fixed-source replay",
+  "os": "Windows",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "rover": {
+    "bytes": 9317888,
+    "first_ms": 16.971,
+    "mcp_idle_rss": 8675328,
+    "median_ms": 11.812,
+    "p95_ms": 13.445,
+    "warm_ms": [
+      11.722,
+      11.836,
+      13.01,
+      11.576,
+      11.792,
+      11.637,
+      12.109,
+      11.66,
+      11.688,
+      12.029,
+      13.445,
+      11.684,
+      11.405,
+      11.447,
+      13.043,
+      11.539,
+      11.647,
+      11.817,
+      11.911,
+      11.913,
+      11.684,
+      12.007,
+      11.804,
+      15.023,
+      12.266,
+      12.105,
+      11.809,
+      11.863,
+      11.913,
+      11.63,
+      11.774,
+      12.102,
+      11.377,
+      11.725,
+      11.485,
+      11.49,
+      11.943,
+      11.806,
+      11.742,
+      11.359,
+      11.746,
+      11.101,
+      12.746,
+      11.541,
+      14.855,
+      12.737,
+      11.801,
+      12.794,
+      12.771,
+      12.342,
+      12.696,
+      11.72,
+      12.152,
+      12.029,
+      12.008,
+      11.989,
+      11.95,
+      12.01,
+      13.422,
+      11.696,
+      11.623,
+      12.181,
+      12.008,
+      11.685,
+      11.845,
+      14.321,
+      11.695,
+      11.815,
+      11.975,
+      11.653,
+      12.076,
+      12.303,
+      11.741,
+      11.897,
+      12.037,
+      11.668,
+      11.554,
+      12.475,
+      14.55,
+      12.067,
+      11.799,
+      11.559,
+      11.594,
+      11.76,
+      11.829,
+      11.563,
+      14.89,
+      11.674,
+      11.585,
+      11.642,
+      11.758,
+      11.877,
+      11.523,
+      11.75,
+      12.015,
+      11.461,
+      12.08,
+      11.441,
+      12.185,
+      11.228
+    ]
+  },
+  "runtime_installs": 0,
+  "runtimes": {
+    "bash": {
+      "eligible": 5,
+      "false_successes": 0,
+      "passed": 5,
+      "sha256": "32c937b3387c546560ed26e51ae84ec6dea884d2edc97998fc0c69bc6076838d",
+      "source": "bash.sh",
+      "trials": {
+        "child": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 202.085,
+          "pass": true,
+          "unchanged": true
+        },
+        "inventory": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 94.106,
+          "pass": true,
+          "unchanged": true
+        },
+        "json": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 2553.879,
+          "pass": true,
+          "unchanged": true
+        },
+        "missing": {
+          "exit": 1,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 72.76,
+          "pass": true,
+          "unchanged": true
+        },
+        "read": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 224.242,
+          "pass": true,
+          "unchanged": true
+        }
+      },
+      "version": "GNU bash, version 5.3.20(1)-release (x86_64-pc-cygwin)"
+    },
+    "deno": {
+      "sha256": "34ed8f12fed74532723eb65386477aed5875cc00c2bb3beb521d16381bad0e8a",
+      "source": "deno.ts",
+      "unavailable": "not on PATH"
+    },
+    "powershell": {
+      "eligible": 5,
+      "false_successes": 0,
+      "passed": 5,
+      "sha256": "1b5ed99cea04db7daa242d3303cca48c84002b663b498483caf2fa0979fcc15a",
+      "source": "powershell.ps1",
+      "trials": {
+        "child": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 394.321,
+          "pass": true,
+          "unchanged": true
+        },
+        "inventory": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 474.87,
+          "pass": true,
+          "unchanged": true
+        },
+        "json": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 577.92,
+          "pass": true,
+          "unchanged": true
+        },
+        "missing": {
+          "exit": 1,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 729.037,
+          "pass": true,
+          "unchanged": true
+        },
+        "read": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 357.084,
+          "pass": true,
+          "unchanged": true
+        }
+      },
+      "version": "PowerShell 7.6.11"
+    },
+    "python": {
+      "eligible": 5,
+      "false_successes": 0,
+      "passed": 5,
+      "sha256": "aa0bea565c212efee5635c518691733e5c19abcdcb6ea92cf74fb6c0be813ca9",
+      "source": "python.py",
+      "trials": {
+        "child": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 102.263,
+          "pass": true,
+          "unchanged": true
+        },
+        "inventory": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 61.443,
+          "pass": true,
+          "unchanged": true
+        },
+        "json": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 63.019,
+          "pass": true,
+          "unchanged": true
+        },
+        "missing": {
+          "exit": 1,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 90.449,
+          "pass": true,
+          "unchanged": true
+        },
+        "read": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 67.334,
+          "pass": true,
+          "unchanged": true
+        }
+      },
+      "version": "Python 3.13.17"
+    },
+    "roverlang": {
+      "eligible": 5,
+      "false_successes": 0,
+      "passed": 5,
+      "sha256": "7ba60607e6796f2fdd0d43cb67aec379e3ac8e7beb0426166f11f2f251e34c02",
+      "source": "rover.lua",
+      "trials": {
+        "child": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 71.076,
+          "pass": true,
+          "unchanged": true
+        },
+        "inventory": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 13.576,
+          "pass": true,
+          "unchanged": true
+        },
+        "json": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 13.287,
+          "pass": true,
+          "unchanged": true
+        },
+        "missing": {
+          "exit": 1,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 13.065,
+          "pass": true,
+          "unchanged": true
+        },
+        "read": {
+          "exit": 0,
+          "expected_output": true,
+          "false_success": false,
+          "ms": 17.035,
+          "pass": true,
+          "unchanged": true
+        }
+      },
+      "version": "roverlang 0.13.0"
+    }
+  },
+  "targets": {
+    "idle": true,
+    "size": true,
+    "startup": true
+  },
+  "timeout_seconds": 15
+}

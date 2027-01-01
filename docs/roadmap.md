@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.13.0 private candidate verification. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.13.0 verified private candidate. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -120,16 +120,18 @@ See the [acceptance record](verification-0.9.md) and [operating guidance](harden
 - [x] 0.9.3 · Support script arguments, structured inputs and results.
 - [x] 0.9.4 · Snapshot the candidate API and exercise all six target combinations.
 - [x] 0.9.5 · Rehearse package verification, test signing, upgrade and rollback, and realistic workflow replay.
-- [ ] Measure independent agent generation and repair rates under the [benchmark protocol](benchmarks.md#agent-trial-protocol).
+- [x] Measure independent Roverlang agent generation and repair rates. See [protocol and results](verification-0.10-0.13.md#model-results).
 
 See [verification and remaining limits](verification-0.9.x.md). Keep production publication separate from testing.
 
 ## Agent readiness
 
-- [ ] 0.10.0 · Record five baseline tasks, five trials each for Luna and Sol, and verify unchanged accepted sources on all six targets.
-- [ ] 0.11.0 · Exercise every module example and diagnose direct Lua call errors before execution. Verify structured feedback.
-- [ ] 0.12.0 · Run five advanced workflows with independent success, refusal and recovery checks on each target.
-- [ ] 0.13.0 · Enforce hardening regressions, repeat stress and resource measurements, and rehearse upgrade and rollback.
+See [verification, results and remaining gaps](verification-0.10-0.13.md). Luna first-attempt performance remains below target.
+
+- [x] 0.10.0 · Record five baseline tasks, five trials each for Luna and Sol, and verify unchanged accepted sources on all six targets.
+- [x] 0.11.0 · Exercise every module example and diagnose direct Lua call errors before execution. Verify structured feedback.
+- [x] 0.12.0 · Run five advanced workflows with independent success, refusal and recovery checks on each target.
+- [x] 0.13.0 · Enforce hardening regressions, repeat stress and resource measurements, and rehearse upgrade and rollback.
 
 ## 0.2–0.9 · Build out the standard library
 
