@@ -30,7 +30,7 @@ Usage: roverlang [grants] [--audit] [--dry-run] <command>
 
 Grants (repeatable): --allow-read=DIR --allow-write=DIR --allow-delete=DIR --allow-env=NAME --allow-exec=FILE --allow-net=ORIGIN
   --allow-db-read=FILE --allow-db-write=FILE (mutations need both database grants)
-Use trusted scripts only. Check validates syntax without executing.";
+Use trusted scripts only. Check validates syntax and direct calls without executing.";
 
 fn usage() -> Failure {
     Failure::new("USAGE", HELP).in_op("cli")
@@ -179,6 +179,10 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
         [action] if action == "guide" => {
             line!(
                 "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans. A ? marks an optional argument.\nLua uses json.null and json.array() for null and empty arrays."
+            );
+            line!(
+                "Modules are preloaded globals. Use sqlite.query directly, without require or a rover. prefix. Pass arguments positionally. HTTP returns one table. Preserve the caller's full origin including port, e.g. http://127.0.0.1:8080. Empty query results are truthy, so test #rows. Failures raise Lua errors. Use pcall to handle them.\n{}",
+                include_str!("../examples/guide.lua")
             );
             inspect(&ops, None, false)?;
         }

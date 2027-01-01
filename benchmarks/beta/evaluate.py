@@ -46,6 +46,7 @@ def trial(name, data, expected, grants=READ, sql=None, calls=None, requests=None
     if sql is not None:
         before.pop("warehouse.db")
     issues, code, returned = [], None, None
+    diagnostic = None
     start = time.monotonic()
     try:
         p = subprocess.run([exe, *grants, "run", source, "--input-json", "-"],
@@ -53,6 +54,13 @@ def trial(name, data, expected, grants=READ, sql=None, calls=None, requests=None
                            capture_output=True)
         code = p.returncode
         reply = json.loads(p.stdout)
+        # Free-form errors can contain workflow data. Export only a known
+        # category and a numeric location, never the message or stack trace.
+        error = reply.get("error", {})
+        if error.get("code") in ("LUA_RUNTIME","LUA_SYNTAX","LIMIT_EXCEEDED","MISSING_RESULT"):
+            diagnostic = dict(code=error["code"])
+            if type(error.get("line")) is int:
+                diagnostic["line"] = error["line"]
         if p.stderr:
             issues.append("unexpected stderr")
         if expected is None:
@@ -84,6 +92,8 @@ def trial(name, data, expected, grants=READ, sql=None, calls=None, requests=None
     record = dict(task=task, case=name, passed=not issues, exit=code, ms=elapsed,
                   false_success=bool(code == 0 and issues), issues=issues,
                   expected_refusal=expected is None, source_sha256=digest(source.read_bytes()))
+    if diagnostic and issues:
+        record["diagnostic"] = diagnostic
     results.append(record)
     print("FAIL" if issues else "PASS", task, name, elapsed, "ms", ", ".join(issues))
 

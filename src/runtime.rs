@@ -288,11 +288,29 @@ pub fn execute(
     let end = Instant::now() + Duration::from_secs(60);
     ctx.call.deadline = Some(end);
     let budget = Rc::new(Budget::default());
+    // A drive letter may contain a colon. Only accept a numeric Lua line
+    // component, and never echo the VM message in a suggested repair.
+    let diagnostic = |code, message: String, hint: &str| {
+        let line = message
+            .lines()
+            .flat_map(|s| s.split(':').skip(1))
+            .find_map(|s| s.parse::<usize>().ok());
+        let err = Failure::new(code, message);
+        match line {
+            Some(n) => err.located(n, hint.into()),
+            None => err,
+        }
+    };
     let runtime = |e: mlua::Error| {
         if budget.spent.get() || Instant::now() >= end || matches!(e, mlua::Error::MemoryError(_)) {
             limit()
         } else {
-            Failure::new("LUA_RUNTIME", e.to_string()).in_op("run")
+            diagnostic(
+                "LUA_RUNTIME",
+                e.to_string(),
+                "Inspect this call and its input. Run roverlang check before retrying.",
+            )
+            .in_op("run")
         }
     };
     let libs = StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::UTF8 | StdLib::COROUTINE;
@@ -302,18 +320,28 @@ pub fn execute(
         lua.globals().set(key, LuaValue::Nil).map_err(runtime)?;
     }
     let script = lua
-        .load(source)
+        .load(source.as_slice())
         .set_name(format!("@{name}"))
         .set_mode(ChunkMode::Text)
         .into_function()
         .map_err(|e| {
-            Failure::new("LUA_SYNTAX", e.to_string())
-                .at(name)
-                .in_op("check")
+            diagnostic(
+                "LUA_SYNTAX",
+                e.to_string(),
+                "Check delimiters and Lua syntax near this line.",
+            )
+            .at(name)
+            .in_op("check")
         })?;
+    if !run {
+        if let Ok(text) = std::str::from_utf8(&source) {
+            crate::preflight::check(text, name, &ops, lua.globals())?;
+        }
+        return Ok(Value::Null);
+    }
     let result = Rc::new(RefCell::new(None));
     let machine = invocation.input.is_some();
-    if run {
+    {
         install(&lua, Rc::new(ctx), ops, budget.clone(), machine).map_err(runtime)?;
         let args = lua
             .create_sequence_from(invocation.args.iter().map(String::as_str))

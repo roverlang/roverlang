@@ -8,7 +8,7 @@ See the [agent benchmark](benchmarks/beta/README.md) for generation and offline 
 
 ## Try the common runtime
 
-**Development build 0.10.0.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
+**Development build 0.11.0.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
 
 Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 and SQLite 3.55.0 are compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
@@ -20,7 +20,7 @@ target/release/roverlang guide
 target/release/roverlang api fs.read --json
 ```
 
-The check is silent on success. The script prints `Hello from Roverlang!`. See [local verification](AGENTS.md) for a macOS linker troubleshooting note.
+Use `check FILE --json` for preflight diagnostics, including line numbers and repair hints. The check is silent on success in text mode. The [guide example](examples/guide.lua) exercises every module with disposable fixtures via `python3 scripts/guide.py`. The script prints `Hello from Roverlang!`. See [local verification](AGENTS.md) for a macOS linker troubleshooting note.
 
 ## One file, three interfaces
 
@@ -127,7 +127,7 @@ export ROVER_EXE="$PWD/target/release/roverlang"
 "$ROVER_EXE" --allow-exec="$ROVER_EXE" process run "$ROVER_EXE" '{"args":["--version"],"stream":true}'
 ```
 
-Look for `roverlang 0.10.0` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
+Look for `roverlang 0.11.0` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
 
 ## Fetch JSON and download a file
 

@@ -1,3 +1,4 @@
 # Replay identical benchmark source bytes on every runner.
 benchmarks/tasks/* text eol=lf
 benchmarks/beta/** text eol=lf
+examples/guide.lua text eol=lf

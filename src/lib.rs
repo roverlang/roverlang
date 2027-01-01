@@ -8,6 +8,7 @@ pub mod limits {
 }
 pub mod mcp;
 mod permissions;
+mod preflight;
 mod registry;
 pub mod runtime;
 mod stdlib;
@@ -27,10 +28,18 @@ pub struct Failure {
     pub message: String,
     pub operation: String,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub path: Option<String>,
+    pub path: Option<Box<str>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
     pub retryable: bool,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    location: Option<Box<Location>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct Location {
+    line: usize,
+    suggestion: String,
 }
 
 impl Failure {
@@ -44,17 +53,22 @@ impl Failure {
             // A busy transaction failed before commit. Transport failures
             // and interrupted remote mutations have ambiguous outcomes.
             retryable: code == "DB_BUSY",
+            location: None,
         }
+    }
+    pub(crate) fn located(mut self, line: usize, suggestion: String) -> Self {
+        self.location = Some(Box::new(Location { line, suggestion }));
+        self
     }
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new("INVALID_ARGUMENT", message)
     }
     pub fn at(mut self, path: &str) -> Self {
-        self.path = Some(path.to_owned());
+        self.path = Some(path.into());
         self
     }
     pub fn in_op(mut self, name: &str) -> Self {
-        self.operation = name.to_owned();
+        self.operation = name.into();
         self
     }
     fn denied() -> Self {
@@ -67,6 +81,9 @@ impl std::fmt::Display for Failure {
         write!(f, "{} [{}] {}", self.operation, self.code, self.message)?;
         if let Some(path) = &self.path {
             write!(f, " ({path})")?;
+        }
+        if let Some(loc) = &self.location {
+            write!(f, " line {}. {}", loc.line, loc.suggestion)?;
         }
         Ok(())
     }

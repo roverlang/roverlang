@@ -25,3 +25,5 @@ Codex CLI 0.180.0, medium reasoning, macOS arm64, five trials per cell. Dispatch
 | gpt-6.2-sol | 5 | 5 | 5 | 5 | 5 | 25/25 | 25/25 |
 
 Task columns show first attempts. Three Luna release repairs succeeded. Recurring mistakes included rejecting port numbers, assuming rover.sqlite and treating filenames as digests. All 61 scripts compiled. There were zero false successes in 282 cases. The 92% combined completion rate misses the proposed 98% goal. Luna also misses its 85% first-try target. Sol clears 95% here. The sample is small and includes only Roverlang.
+
+For a separate feedback experiment, append `--diagnostics` to sessions.py in rounds 2 and 3. This adds sanitized runtime codes and locations plus preflight suggestions. Do not mix this condition into the original baseline.

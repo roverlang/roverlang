@@ -7,7 +7,7 @@
 | Command after `roverlang` | Behavior |
 | --- | --- |
 | `run <script.lua> [--json or --input-json INPUT] [-- args...]` | Execute a fresh Lua state with optional [workflow data](specification.md#workflow-data) |
-| `check <script.lua> [--json]` | Compile without running the script. Syntax only. Unknown globals and bad dynamic calls can still fail at runtime |
+| `check <script.lua> [--json]` | Compile without running the script. Check syntax and common direct calls against the embedded libraries and registry |
 | `--version` or `-V` | Show the package version |
 | `--help` or `-h` | Show supported commands |
 | `eval <source>` | Evaluate text under the same policy as `run` |
@@ -35,7 +35,9 @@ Place `--dry-run` before `call NAME --json INPUT`. Only `fs.write`, `json.write`
 {"success":true,"result":{"dry_run":true,"operation":"fs.write","effects":"write file"}}
 ```
 
-A preview creates no staging files and never renames or writes. It cannot reserve a path, predict free space, verify OS write access or guarantee that a cross-volume move will succeed. Recheck the real outcome. Other registered operations return `PREVIEW_UNSUPPORTED`. Combining this flag with a script, direct command or MCP server returns usage status 2. Use `check` for syntax only.
+A preview creates no staging files and never renames or writes. It cannot reserve a path, predict free space, verify OS write access or guarantee that a cross-volume move will succeed. Recheck the real outcome. Other registered operations return `PREVIEW_UNSUPPORTED`. Combining this flag with a script, direct command or MCP server returns usage status 2. Use `check` for a non-executing preflight.
+
+After compilation, UTF-8 scripts receive a best-effort lexical check for unknown globals, missing functions and positional argument counts. Errors include `UNKNOWN_GLOBAL`, `UNKNOWN_OPERATION` or `ARGUMENT_COUNT`, a one-based `line` and a `suggestion`. Lua syntax and runtime errors include hints when a line is available. Machine mode remains a single envelope. The preflight limit is 200,000 tokens. Dynamic tables, aliases, indirect calls and multiple returns may evade checks. A local binding can suppress checks elsewhere in the chunk. Custom global environments can yield false positives. Execution still uses Lua directly and enforces grants independently.
 
 ## Audit events
 

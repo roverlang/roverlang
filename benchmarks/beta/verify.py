@@ -1,42 +1,88 @@
 """Verify the stored artifacts and tabulate whole workflows, counting repairs once."""
+
 import csv, hashlib, json, statistics, subprocess, sys, re
 from pathlib import Path
 
-rows=[]
-for directory in sorted(Path('trials').glob('*/*')):
-    model=directory.parent.name
-    task,trial=directory.name.split('-')
-    passed=False
-    for attempt,source in enumerate(sorted(directory.glob('a*.lua')),1):
-        assert not passed and source.stem==f'a{attempt}'
-        record=json.loads((directory/f'model{attempt}.json').read_text())
-        assert record['model']==model and set(record['items']) <= {'agent_message','reasoning'}
-        raw=record['answer']
-        match=re.fullmatch(r'\s*```(?:lua)?\s*\n(.*?)\n```\s*',raw,re.S|re.I)
-        assert source.read_text()==(match.group(1) if match else raw).strip()+'\n'
-        report=json.loads(source.with_suffix('.json').read_text())
-        cases=report['cases']
-        assert len(cases)=={'dispatch':6,'triage':5,'reconcile':4,'release':4,'retention':4}[task]
-        assert all(x['source_sha256']==hashlib.sha256(source.read_bytes()).hexdigest() for x in cases)
-        passed=all(x['passed'] for x in cases)
-        usage=record['usage'][0]
-        rows.append(dict(model=model,task=task,trial=trial,attempt=attempt,whole_pass=passed,
-            cases=len(cases),passed=report['passed'],false_success=report['false_successes'],
-            syntax_ok=subprocess.run([sys.argv[1],'check',source],capture_output=True).returncode==0,
-            seconds=record['seconds'],output_tokens=usage['output_tokens'],input_tokens=usage['input_tokens'],sha256=cases[0]['source_sha256'],
-            candidate=f'{task}-{model}-{trial}.lua' if passed else '',source=source.as_posix()))
-    assert passed or attempt==3
-with open('attempts.csv','w',newline='') as f:
-    w=csv.DictWriter(f,fieldnames=rows[0].keys())
+rows = []
+for directory in sorted(Path("trials").glob("*/*")):
+    model = directory.parent.name
+    task, trial = directory.name.split("-")
+    passed = False
+    for attempt, source in enumerate(sorted(directory.glob("a*.lua")), 1):
+        assert not passed and source.stem == f"a{attempt}"
+        record = json.loads((directory / f"model{attempt}.json").read_text())
+        assert record["model"] == model and set(record["items"]) <= {
+            "agent_message",
+            "reasoning",
+        }
+        raw = record["answer"]
+        match = re.fullmatch(r"\s*```(?:lua)?\s*\n(.*?)\n```\s*", raw, re.S | re.I)
+        assert source.read_text() == (match.group(1) if match else raw).strip() + "\n"
+        report = json.loads(source.with_suffix(".json").read_text())
+        cases = report["cases"]
+        assert (
+            len(cases)
+            == {
+                "dispatch": 6,
+                "triage": 5,
+                "reconcile": 4,
+                "release": 4,
+                "retention": 4,
+            }[task]
+        )
+        assert all(
+            x["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
+            for x in cases
+        )
+        passed = all(x["passed"] for x in cases)
+        usage = record["usage"][0]
+        rows.append(
+            dict(
+                model=model,
+                task=task,
+                trial=trial,
+                attempt=attempt,
+                whole_pass=passed,
+                cases=len(cases),
+                passed=report["passed"],
+                false_success=report["false_successes"],
+                syntax_ok=subprocess.run(
+                    [sys.argv[1], "check", source], capture_output=True
+                ).returncode
+                == 0,
+                seconds=record["seconds"],
+                output_tokens=usage["output_tokens"],
+                input_tokens=usage["input_tokens"],
+                sha256=cases[0]["source_sha256"],
+                candidate=f"{task}-{model}-{trial}.lua" if passed else "",
+                source=source.as_posix(),
+            )
+        )
+    assert passed or attempt == 3
+with open("attempts.csv", "w", newline="") as f:
+    w = csv.DictWriter(f, fieldnames=rows[0].keys())
     w.writeheader()
     w.writerows(rows)
-for model in ['gpt-6-luna','gpt-6.2-sol']:
-    r=[x for x in rows if x['model']==model]
-    initial=[x for x in r if x['attempt']==1]
-    assert len(initial)==25
-    for t in ['dispatch','triage','reconcile','release','retention']:
-        assert len([x for x in initial if x['task']==t])==5
-        print(model,t,'first',sum(x['whole_pass'] for x in initial if x['task']==t),
-              'final',sum(x['whole_pass'] for x in r if x['task']==t))
-    print(len(r),{k:sum(x[k] for x in r) for k in ['syntax_ok','false_success','passed','cases','output_tokens']},
-          'median first seconds',statistics.median(x['seconds'] for x in initial))
+for model in ["gpt-6-luna", "gpt-6.2-sol"]:
+    r = [x for x in rows if x["model"] == model]
+    initial = [x for x in r if x["attempt"] == 1]
+    assert len(initial) == 25
+    for t in ["dispatch", "triage", "reconcile", "release", "retention"]:
+        assert len([x for x in initial if x["task"] == t]) == 5
+        print(
+            model,
+            t,
+            "first",
+            sum(x["whole_pass"] for x in initial if x["task"] == t),
+            "final",
+            sum(x["whole_pass"] for x in r if x["task"] == t),
+        )
+    print(
+        len(r),
+        {
+            k: sum(x[k] for x in r)
+            for k in ["syntax_ok", "false_success", "passed", "cases", "output_tokens"]
+        },
+        "median first seconds",
+        statistics.median(x["seconds"] for x in initial),
+    )
