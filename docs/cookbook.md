@@ -53,3 +53,18 @@ For file writes, [preview a supported operation](../README.md) with `--dry-run c
 | Reconcile payments | [Reconcile](../benchmarks/beta/solutions/reconcile.lua) | Validate integer amounts before summing |
 
 Run `python3 benchmarks/beta/evaluate.py --rover target/release/roverlang` to exercise all ten references on disposable synthetic inputs. This includes a local HTTP server and a temporary SQLite database.
+
+## Test empty results explicitly
+
+An empty Lua table can represent a map or a list. A plain `{}` encodes as an object when no items match. The same code may pass every nonempty example and still return the wrong JSON type for an empty report. Initialize the list before filtering.
+
+```lua
+local candidates = json.array()
+for _, name in ipairs(rover.input()) do
+    table.insert(candidates, name)
+end
+table.sort(candidates)
+rover.result({candidates=candidates, metadata={}})
+```
+
+With input `[]`, require `result.candidates` to equal `[]` and `result.metadata` to equal `{}`. With `["b","a"]`, require `["a","b"]`. The [workflow test](../tests/workflow.rs) checks both envelopes. Keep an empty-case fixture even if preflight succeeds.

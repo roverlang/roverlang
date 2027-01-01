@@ -20,6 +20,8 @@ TARGETS = {"gpt-6-luna": 85, "gpt-6.2-sol": 95}
 
 
 def scores(rows):
+    if not __debug__:
+        raise RuntimeError("Ledger validation requires Python assertions")
     # A missing failure or a fourth attempt must never inflate completion.
     matrix = {
         (model, task, str(i)): []
