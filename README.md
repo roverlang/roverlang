@@ -6,6 +6,8 @@ Roverlang is a single executable for automating files, HTTP requests, archives, 
 
 **Pre-release · 1.0.0-rc.4** — Build from source for evaluation. The [RC3 native run](https://github.com/roverlang/roverlang/actions/runs/53184176342) passed on Linux, macOS and Windows on both x86-64 and ARM64, including 151 script replays per target. Check the CI result for the RC4 commit you build. Production signing remains unprovisioned. CI archives use disposable keys and are unsuitable for production. See the [release notes](docs/rc4.md) and [platform support](docs/compatibility.md#candidate-targets).
 
+**RC4 is blocked.** In [200 workflow trials](benchmarks/beta/README.md#rc4-generation-and-repair), Luna passed 90/100 and Sol 100/100 on the first attempt. All 200 passed within three attempts. The independent grader caught 15 cases in which a generated script exited successfully with an incorrect result. Check the returned values and effects before acting on them.
+
 [Quick start](#quick-start) · [Agent workflows](#run-a-reusable-workflow) · [MCP](#connect-an-mcp-client) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
 ## Quick start

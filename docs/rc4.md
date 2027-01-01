@@ -10,6 +10,8 @@ Build from source for evaluation. This candidate keeps the [v1 operation contrac
 
 ## Qualification
 
+**Hold for reliability.** Luna passed 90/100 on the first attempt and Sol 100/100. Completion reached 200/200 within three attempts. The zero-false-success requirement failed with 15 cases across eight submissions, including one repair. The promotion check remains red even when accepted replay is green.
+
 The [benchmark protocol and ledger](../benchmarks/beta/README.md) cover ten workflows with ten trials per model per workflow. Only the five returning workflows overlap the RC3 design. The prompt, guidance and task distribution changed, so overall rates cannot isolate a runtime effect. Passing a finite fixture set cannot establish correctness on arbitrary inputs.
 
 | Requirement | Verification |
