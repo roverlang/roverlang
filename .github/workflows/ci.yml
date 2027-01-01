@@ -49,10 +49,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
       - if: matrix.os == 'windows-11-arm'
         run: rustup set default-host aarch64-pc-windows-msvc
       - run: rustup default stable
-      - run: rustup component add rustfmt clippy rust-docs
+      - run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt,clippy,rust-docs
+      - run: rustup override set 1.100.1
+      - name: Fetch immutable predecessor for native rollback
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          path: target/predecessor
+          ref: 600005e43dac7baec36a78cf53fdcf2a06397211
+      - name: Build the predecessor before reusing its locked dependencies
+        run: python3 scripts/predecessor.py
       - run: rustc -vV
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
@@ -70,7 +82,7 @@ jobs:
       - run: python3 scripts/guide.py
       - run: python3 scripts/resilience.py
       - name: Rehearse signed package and offline workflows
-        run: python3 scripts/rehearse.py
+        run: python3 scripts/rehearse.py --upgrade
       - run: python3 scripts/test_notices.py
       - run: python3 scripts/test_release_set.py
       - name: Compile the offline signer without enrolling a key

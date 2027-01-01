@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.2 · Distribution rehearsal
+
+- Freeze API v1, declare private platform floors, add target-specific SBOMs and verify compiler attribution. Rehearse native upgrades and six-package signing with disposable keys. See [RC2](docs/rc2.md).
+
 ## 1.0.0-rc.1 · Private candidate
 
 - Restrict registry calls with repeatable `--allow-op=NAME` and scope HTTP origins to GET and HEAD with `--allow-net-read=ORIGIN`.

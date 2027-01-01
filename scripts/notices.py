@@ -97,11 +97,11 @@ def verify(archive):
     target = "-".join(Path(archive.filename).stem.removesuffix("-test").split("-")[-2:])
     if targets.get(target) != digest("\n".join(sorted(seen)).encode()):
         raise ValueError(f"Unreviewed dependency set on {target}")
-    for path in (
-        "licenses/Apache-2.0.txt",
-        "licenses/MIT.txt",
-        "licenses/LLVM-exception.txt",
-        "version.txt",
-    ):
-        if not archive.read("notices/rust/" + path):
-            raise ValueError("Missing Rust attribution")
+    # All six 1.100.1 distributions were compared with the upstream toolchain.
+    # Require explicit re-review when a compiler update changes attribution.
+    reviewed = json.loads((ROOT / "docs/rust-notices.json").read_text())
+    for name, expected in reviewed.items():
+        if digest(archive.read(name)) != expected:
+            raise ValueError(f"Unreviewed Rust attribution {name}")
+    if not archive.read("notices/rust/version.txt").startswith(b"rustc 1.100.1 "):
+        raise ValueError("Unreviewed compiler")

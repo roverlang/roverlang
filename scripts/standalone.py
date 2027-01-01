@@ -38,6 +38,14 @@ def imports(binary):
         args = ["otool", "-L"] if platform.system() == "Darwin" else ["ldd"]
     report = subprocess.check_output([*args, binary], text=True)
     print(report)
+    # Record the actual platform used for offline acceptance on each release.
+    if platform.system()=="Linux":
+        os_release=platform.freedesktop_os_release()
+        print("PLATFORM",os_release["PRETTY_NAME"],os.confstr("CS_GNU_LIBC_VERSION"))
+    elif os.name=="nt":
+        print("PLATFORM",platform.version())
+    else:
+        print("PLATFORM",platform.mac_ver()[0])
     # Exclude the executable path itself, which may contain a checkout or
     # temporary directory with "lua" in its name.
     libraries = "\n".join(line.lower() for line in report.splitlines()

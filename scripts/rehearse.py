@@ -16,6 +16,7 @@ import tempfile
 import zipfile
 
 import notices
+import sbom
 import workflows
 import standalone
 import guide
@@ -83,6 +84,15 @@ def inventory(archive):
         raise ValueError(f"Missing dependency metadata {expected}")
     notices.rust_library(archive)
     archive.writestr("inventory.json", json.dumps(records, indent=2))
+    archive.writestr(
+        "sbom.cdx.json",
+        json.dumps(
+            sbom.document(
+                records, (ROOT / "Cargo.lock").read_bytes(), BIN.read_bytes(), target
+            ),
+            indent=2,
+        ),
+    )
     print("Dependency inventory", target, len(records))
 
 
@@ -158,6 +168,7 @@ def rehearse(work):
     with zipfile.ZipFile(artifact) as z:
         assert z.testzip() is None
         notices.verify(z)
+        sbom.verify(z)
         z.extractall(fresh)
     installed = fresh / NAME
     installed.chmod(0o755)
@@ -242,12 +253,20 @@ def rehearse(work):
     assert json.loads(denied.stderr)["status"] == "PERMISSION_DENIED"
     workflows.verify(installed)
     if len(sys.argv) > 1:
-        previous = Path(sys.argv[1]).resolve()
+        previous = (
+            ROOT / "target/previous" / NAME
+            if sys.argv[1] == "--upgrade"
+            else Path(sys.argv[1]).resolve()
+        )
         active = work / "active"
         active.mkdir()
         shutil.copy2(previous, active / NAME)
         installed = active / NAME
         old = run("--version")
+        if sys.argv[1] == "--upgrade":
+            expected = "1.0.0-rc." + str(int(version.rsplit(".", 1)[1]) - 1)
+            if old != run_version(expected):
+                raise ValueError(f"Expected upgrade from {expected}, found {old}")
         assert old != run_version(version)
         backup = active / "rollback"
         installed.replace(backup)
@@ -255,6 +274,13 @@ def rehearse(work):
         assert run("--version") == run_version(version)
         backup.replace(installed)
         assert run("--version") == old
+        assert installed.read_bytes() == previous.read_bytes()
+        assert (
+            json.loads(run("api", "--json"))
+            == json.loads((fresh / "docs/api-v1.json").read_text(encoding="utf-8"))[
+                "operations"
+            ]
+        )
         print("Upgrade and rollback verified", old.decode().strip())
     print("REHEARSAL", artifact.name, "passed")
 

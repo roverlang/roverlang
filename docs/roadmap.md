@@ -152,9 +152,13 @@ Permissions and diagnostics evolve with each module. Hardening reviews the whole
 
 See [RC1 notes](rc1.md) and [security review](security-review.md). Require the locked-dependency audit, six native jobs, packaged interface checks, tamper rejection and offline rollback before evaluating promotion. See the [independent review handoff](independent-review.md), [notice inventory](third-party-review.md) and [publisher custody procedure](signing.md). Independent approval and production enrollment remain open.
 
+## 1.0.0-rc.2 · Distribution rehearsal
+
+See [RC2 gates](rc2.md). Keep production credentials offline and unprovisioned.
+
 ## 1.0 · Stable release checklist
 
-- [ ] Freeze versioned schemas, stable errors and operation semantics. Document deprecation, migration and compatibility policies.
+- [x] Freeze versioned schemas, stable errors and operation semantics. Document deprecation, migration and compatibility policies.
 - [ ] Publish a support table with minimum OS and runtime library versions. Test Windows, macOS and Linux on x86-64 and ARM64. Document any reduction in scope before announcing support.
 - [ ] Verify freshly packaged binaries offline without Lua, Cargo or an external package manager. Exercise each documented interface and example.
 - [ ] Complete the security review. Document trust assumptions, permission defaults, limitations and a private vulnerability reporting channel.

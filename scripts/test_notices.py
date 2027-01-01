@@ -5,6 +5,7 @@ import unittest
 import zipfile
 
 import notices
+import sbom
 
 
 class Overlay:
@@ -34,6 +35,13 @@ class NoticeTests(unittest.TestCase):
             max(packages, key=lambda p: p.stat().st_mtime_ns)
         ) as archive:
             notices.verify(archive)
+            sbom.verify(archive)
+            with self.assertRaises(ValueError):
+                sbom.verify(Overlay(archive, "sbom.cdx.json", b"{}"))
+            with self.assertRaises(ValueError):
+                notices.verify(
+                    Overlay(archive, "notices/rust/licenses/MIT.txt", b"changed")
+                )
             path = next(n for n in archive.namelist() if n.endswith("/fiat/LICENSE"))
             with self.assertRaises(ValueError):
                 notices.verify(Overlay(archive, path, b"changed"))

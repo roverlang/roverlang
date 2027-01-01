@@ -7,6 +7,7 @@ import subprocess
 import zipfile
 
 import notices
+import sbom
 from verify_package import verify
 
 NAMES = sorted(
@@ -16,11 +17,11 @@ NAMES = sorted(
 )
 
 
-def check_set(folder, approval):
+def check_set(folder, approval, names=NAMES):
     """Check all six inputs before creating even the first signing request."""
-    if sorted(p.name for p in folder.iterdir() if p.suffix.lower() == ".zip") != NAMES:
-        raise ValueError("Expected exactly the six stable 1.0.0 archives")
-    files = [folder / name for name in NAMES]
+    if sorted(p.name for p in folder.iterdir() if p.suffix.lower() == ".zip") != names:
+        raise ValueError("Expected exactly the six expected archives")
+    files = [folder / name for name in names]
     entries = {}
     for path in files:
         if path.is_symlink() or not path.is_file():
@@ -31,7 +32,7 @@ def check_set(folder, approval):
     return entries
 
 
-def inspect(path):
+def inspect(path, version="1.0.0"):
     # Approval is the trust boundary. Read no ZIP contents until hashes match.
     import tomllib
 
@@ -54,10 +55,11 @@ def inspect(path):
                 raise ValueError(f"{item} differs from the reviewed checkout")
         locked = tomllib.loads(archive.read("Cargo.lock").decode())
         if [p["version"] for p in locked["package"] if p["name"] == "roverlang"] != [
-            "1.0.0"
+            version
         ]:
             raise ValueError("Stable Roverlang lockfile required")
         notices.verify(archive)
+        sbom.verify(archive)
 
 
 def verify_set(entries, public, pin):
@@ -68,6 +70,20 @@ def verify_set(entries, public, pin):
         raise ValueError("Unexpected publisher")
     for path in entries:
         verify(path, public)
+
+
+def validate(entries, prepare, version="1.0.0"):
+    """Inspect every ZIP before creating any manifest. Stable CLI pins 1.0.0."""
+    for path in entries:
+        inspect(path, version)
+    if prepare:
+        if any(
+            p.with_suffix(ext).exists() for p in entries for ext in (".sha256", ".sig")
+        ):
+            raise ValueError("Use a fresh signing directory")
+        for path, message in entries.items():
+            with path.with_suffix(".sha256").open("xb") as stream:
+                stream.write(message)
 
 
 if __name__ == "__main__":
@@ -83,14 +99,5 @@ if __name__ == "__main__":
         if not args.key or not args.pin:
             parser.error("Verification requires --key and --pin")
         verify_set(entries, args.key, args.pin)
-    for path in entries:
-        inspect(path)
-    if args.action == "prepare":
-        if any(
-            p.with_suffix(ext).exists() for p in entries for ext in (".sha256", ".sig")
-        ):
-            raise ValueError("Use a fresh signing directory")
-        for path, message in entries.items():
-            with path.with_suffix(".sha256").open("xb") as stream:
-                stream.write(message)
+    validate(entries, args.action == "prepare")
     print(args.action, "passed for all six packages")

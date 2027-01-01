@@ -1,8 +1,8 @@
-# Candidate API v1
+# Frozen API v1
 
 The [machine reference](api-v1.json) records names, argument order, schemas, examples, errors, permissions, preview availability and an MCP response. Generate it with `python3 scripts/contract.py --update` after a release build. Review the diff before accepting an intentional change. CI runs without the update flag and compares parsed JSON, including array order. The reference version is independent of the executable version.
 
-For 1.x, preserve existing names, argument order, return shapes, permission requirements, error meanings and exit statuses. New optional inputs must preserve omission behavior. Clients should ignore additional response metadata and treat unknown errors as failures. Announce deprecations and replacement examples in the changelog before removing a feature in a major release. An urgent safety fix may tighten validation. Document such changes and migration steps.
+From RC2, exit status 0 denotes success, 2 denotes usage failure and 1 denotes other reported failures. The 53 operation schemas, structured error codes and meanings, Lua argument order and MCP mappings are frozen for 1.0. Compare with the checked-in snapshot before release. For 1.x, preserve existing names, argument order, return shapes, permission requirements, error meanings and exit statuses. New optional inputs must preserve omission behavior. Clients should ignore additional response metadata and treat unknown errors as failures. Announce deprecations and replacement examples in the changelog before removing a feature in a major release. An urgent safety fix may tighten validation. Document such changes and migration steps.
 
 ## Migrating from 0.9.0
 
@@ -28,4 +28,4 @@ The [CI matrix](../.github/workflows/ci.yml) uses [GitHub-hosted runner labels](
 | macOS | macOS 15 Intel | macOS 15 |
 | Windows | Windows Server 2025 | Windows 11 ARM |
 
-Before general availability, verify packaged artifacts on the minimum declared OS versions, record native imports and provide a rollback path. Do not infer universal platform support from source compatibility.
+The private support floor is Ubuntu 24.04.5 with glibc 2.39, macOS 15.8.3 with its system libraries, Windows Server 2025 build 26100 on x86-64 and Windows 11 build 26200 on ARM64 with the corresponding Windows system DLLs. Use current security patches. These are conservative qualification baselines based on [native runs](https://github.com/roverlang/roverlang/actions/runs/53151281540). Older systems, other Linux distributions, alternate C libraries and Windows on other editions remain unqualified. Recheck these floors if runner images change. Native import reports and upgrade checks run on the packaged executable.
