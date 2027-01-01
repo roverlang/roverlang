@@ -1,0 +1,27 @@
+# Agent benchmark
+
+Run `python3 benchmarks/beta/replay.py` after a release build. This runs the five controls and every accepted submission against disposable fixtures with an empty PATH. It verifies the source hashes in [baseline.csv](baseline.csv). Each task requires every case to pass in one script. A generic Lua failure can satisfy some refusal cases, so individual case totals are not the measure of completion.
+
+## Generate a separate cohort
+
+Use Python 3.10+, a signed-in Codex CLI supporting the requested models, and a fresh private directory **outside** this repository. Set B to the absolute path of this directory containing sessions.py and R to an absolute release binary. The following commands consume account usage. Repeat the first two commands with 2 and 3, then verify. Review each batch before executing it. New generations are manual only.
+
+```sh
+python3 "$B/sessions.py" 1 "$R"
+python3 "$B/grade.py" "$R" 1
+# After rounds two and three
+python3 "$B/verify.py" "$R"
+```
+
+Every attempt uses a new ephemeral read-only session with web search, memory and subagents disabled. Sessions receive the common prompt, guide, selected schemas and brief. Repairs add the immediately preceding source and named failure categories. Outputs with tool activity are rejected. Only outer whitespace and one enclosing Markdown fence are removed. A new cohort must use a new directory. Keep raw transcripts outside Git. Only promote reviewed, successful source with its hash and scores. No production endpoints, credentials or runtime packages are needed for replay.
+
+## Baseline on Roverlang 0.9.5
+
+Codex CLI 0.180.0, medium reasoning, macOS arm64, five trials per cell. Dispatch and triage reuse the prior pilot. Reconciliation, release and retention used fresh sessions on the same runtime. No extra runtime installations.
+
+| Model | Dispatch | Triage | Reconcile | Release | Retention | First | Within three |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| gpt-6-luna | 4 | 3 | 5 | 1 | 5 | 18/25 | 21/25 |
+| gpt-6.2-sol | 5 | 5 | 5 | 5 | 5 | 25/25 | 25/25 |
+
+Task columns show first attempts. Three Luna release repairs succeeded. Recurring mistakes included rejecting port numbers, assuming rover.sqlite and treating filenames as digests. All 61 scripts compiled. There were zero false successes in 282 cases. The 92% combined completion rate misses the proposed 98% goal. Luna also misses its 85% first-try target. Sol clears 95% here. The sample is small and includes only Roverlang.

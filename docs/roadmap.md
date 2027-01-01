@@ -124,6 +124,13 @@ See the [acceptance record](verification-0.9.md) and [operating guidance](harden
 
 See [verification and remaining limits](verification-0.9.x.md). Keep production publication separate from testing.
 
+## Agent readiness
+
+- [ ] 0.10.0 · Record five baseline tasks, five trials each for Luna and Sol, and verify unchanged accepted sources on all six targets.
+- [ ] 0.11.0 · Exercise every module example and diagnose direct Lua call errors before execution. Verify structured feedback.
+- [ ] 0.12.0 · Run five advanced workflows with independent success, refusal and recovery checks on each target.
+- [ ] 0.13.0 · Enforce hardening regressions, repeat stress and resource measurements, and rehearse upgrade and rollback.
+
 ## 0.2–0.9 · Build out the standard library
 
 | Release | Scope | Evidence required to finish |
