@@ -8,7 +8,7 @@ body:
     id: platform
     attributes:
       label: Roverlang version, OS and CPU architecture
-      placeholder: "1.0.0-rc.3, Ubuntu 24.04, ARM64"
+      placeholder: "1.0.0-rc.4, Ubuntu 24.04, ARM64"
     validations:
       required: true
   - type: textarea

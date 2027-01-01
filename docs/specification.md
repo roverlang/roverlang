@@ -1,4 +1,4 @@
-# Roverlang 1.0.0-rc.3 specification
+# Roverlang 1.0.0-rc.4 specification
 
 **Candidate v1 contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives, SQLite and MCP over stdio. See the [frozen v1 compatibility policy](compatibility.md). The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
@@ -13,7 +13,7 @@
 | `eval <source>` | Evaluate text under the same policy as `run` |
 | `mcp` | Serve the local tools interface over stdin and stdout until EOF |
 | `guide` | Print a compact, offline agent guide generated from the registry |
-| `api [module or operation] [--json]` | Discover signatures, schemas, examples, errors, effects and grants |
+| `api [module or operation] [--json or --compact]` | Discover signatures, schemas, examples, errors, effects and grants |
 | `<module> <operation> [arguments]` | Call one operation using the terminal adapter |
 | `call <module.operation> --json <object>` | Invoke one operation with a JSON argument object. Accept `-` to read it from stdin |
 
@@ -36,6 +36,10 @@ Place `--dry-run` before `call NAME --json INPUT`. Only `fs.write`, `json.write`
 ```
 
 A preview creates no staging files and never renames or writes. It cannot reserve a path, predict free space, verify OS write access or guarantee that a cross-volume move will succeed. Recheck the real outcome. Other registered operations return `PREVIEW_UNSUPPORTED`. Combining this flag with a script, direct command or MCP server returns usage status 2. Use `check` for a non-executing preflight.
+
+Use `api --compact` to print one signature per line with a trailing `?` for optional parameters. The module or operation filter and operation allowlist apply in every discovery format. Use `--json` for the complete descriptor.
+
+A successful `check FILE --json` returns `result.valid=true` and may include `result.warnings` with up to 16 entries in source order. Each has a code, one-based line and suggestion. `MODULE_SHADOW` identifies a binding that may hide a preloaded module. `LUA_PATTERN_IN_REGEX` flags a percent class in the literal first argument of a direct regex call. Literal percents and intentional bindings are legal. Text and audit modes omit these advisories. A fatal check error takes precedence.
 
 After compilation, UTF-8 scripts receive a best-effort lexical check for unknown globals, missing functions and positional argument counts. Errors include `UNKNOWN_GLOBAL`, `UNKNOWN_OPERATION` or `ARGUMENT_COUNT`, a one-based `line` and a `suggestion`. Lua syntax and runtime errors include hints when a line is available. Machine mode remains a single envelope. The preflight limit is 200,000 tokens. Dynamic tables, aliases, indirect calls and multiple returns may evade checks. A local binding can suppress checks elsewhere in the chunk. Custom global environments can yield false positives. Execution still uses Lua directly and enforces grants independently.
 

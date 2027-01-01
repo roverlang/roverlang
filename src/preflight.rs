@@ -83,8 +83,7 @@ fn tokens(source: &str) -> Result<Vec<Token<'_>>> {
             // Inspect the original spelling, never evaluate escapes or echo
             // the pattern. A percent class is legal literal text in a regex.
             let pattern_hint = text == "<literal>"
-                && start[..start.len() - rest.len()]
-                    .as_bytes()
+                && start.as_bytes()[..start.len() - rest.len()]
                     .windows(2)
                     .any(|pair| pair[0] == b'%' && b"aAdDsSwWxXlLuUpPcCzZ".contains(&pair[1]));
             out.push(Token {

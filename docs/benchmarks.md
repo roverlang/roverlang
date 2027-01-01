@@ -64,7 +64,7 @@ Timing includes spawning `roverlang eval ""` and waiting for exit. The first sam
 
 ## Agent readiness targets
 
-For the five Roverlang workflows, target at least 95% first-attempt completion for Sol and 85% for Luna. Across both models target at least 98% completion within three attempts. Require zero false successes, unchanged replay on all six native targets and executable guide examples for every module. These are engineering goals. A 25-trial sample per model does not establish a population success rate.
+For the original five Roverlang workflows and the [expanded ten-workflow RC4 evaluation](../benchmarks/beta/README.md), target at least 95% first-attempt completion for Sol and 85% for Luna. Across both models target at least 98% completion within three attempts. Require zero false successes, unchanged replay on all six native targets and executable guide examples for every module. These are engineering goals. A 25-trial sample per model does not establish a population success rate.
 
 ## Initial targets
 

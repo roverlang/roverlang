@@ -4,7 +4,7 @@
 
 Roverlang is a single executable for automating files, HTTP requests, archives, processes and SQLite databases. Write a Lua workflow, call an operation from your shell or let an AI agent discover the same 53 operations over JSON or MCP. The Rust executable includes Lua 5.5 and SQLite 3.55.0. Running a workflow requires no package installation.
 
-**Pre-release · 1.0.0-rc.3** — Build from source for evaluation. Final Windows verification and publisher signing are pending. CI archives use disposable keys and are unsuitable for production. See the [release notes](docs/rc3.md) and [platform support](docs/compatibility.md#candidate-targets).
+**Pre-release · 1.0.0-rc.4** — Build from source for evaluation. The [RC3 native run](https://github.com/roverlang/roverlang/actions/runs/53184176342) passed on Linux, macOS and Windows on both x86-64 and ARM64, including 151 script replays per target. Check the CI result for the RC4 commit you build. Production signing remains unprovisioned. CI archives use disposable keys and are unsuitable for production. See the [release notes](docs/rc4.md) and [platform support](docs/compatibility.md#candidate-targets).
 
 [Quick start](#quick-start) · [Agent workflows](#run-a-reusable-workflow) · [MCP](#connect-an-mcp-client) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
@@ -17,6 +17,7 @@ cargo build --locked --release
 target/release/roverlang check examples/hello.lua
 target/release/roverlang run examples/hello.lua
 target/release/roverlang guide
+target/release/roverlang api --compact
 target/release/roverlang api fs.read --json
 ```
 
@@ -27,6 +28,8 @@ target/release/roverlang --allow-op=fs.read --allow-read=examples call fs.read -
 ```
 
 **Run trusted scripts only.** An operation filter limits the catalog. Resource grants control access. A child process runs with the operating system user's authority. See [trust boundaries](docs/hardening.md) before granting access.
+
+Start with `api --compact` for signatures and request a full schema before choosing grants. See the [agent cookbook](docs/cookbook.md) for a read-only duplicate audit and the [benchmark](benchmarks/beta/README.md) for model results.
 
 Use `check FILE --json` for preflight diagnostics, including line numbers and repair hints. The check is silent on success in text mode. The [guide example](examples/guide.lua) exercises every module with disposable fixtures via `python3 scripts/guide.py`. See [local verification](AGENTS.md) for a macOS linker troubleshooting note.
 
@@ -135,7 +138,7 @@ export ROVER_EXE="$PWD/target/release/roverlang"
 "$ROVER_EXE" --allow-exec="$ROVER_EXE" process run "$ROVER_EXE" '{"args":["--version"],"stream":true}'
 ```
 
-Look for `roverlang 1.0.0-rc.3` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
+Look for `roverlang 1.0.0-rc.4` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
 
 ## Fetch JSON and download a file
 
@@ -210,7 +213,7 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
-| [Specification](docs/specification.md) | RC3 commands, 53 operations, permissions and errors |
+| [Specification](docs/specification.md) | RC4 commands, 53 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
 | [0.10–0.13 verification](docs/verification-0.10-0.13.md) | Model trials, advanced workflows, resilience and six-platform measurements |
 | [0.9.x verification](docs/verification-0.9.x.md) | Regression fixes, script inputs, cross-platform contracts and packaging |

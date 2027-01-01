@@ -1,8 +1,8 @@
 # Agent benchmark
 
-Run `python3 benchmarks/beta/replay.py` after a release build. This runs the five controls and every accepted submission against disposable fixtures with an empty PATH. It verifies the source hashes in [baseline.csv](baseline.csv), [candidate.csv](candidate.csv) and [rc3.csv](rc3.csv). Each task requires every case to pass in one script. A generic Lua failure can satisfy some refusal cases, so individual case totals are not the measure of completion.
+Run `python3 benchmarks/beta/replay.py` after a release build. This runs the ten controls and every accepted submission against disposable fixtures with an empty PATH. It verifies the source hashes in [baseline.csv](baseline.csv), [candidate.csv](candidate.csv), [rc3.csv](rc3.csv) and [rc4.csv](rc4.csv). Each task requires every case to pass in one script. A generic Lua failure can satisfy some refusal cases, so individual case totals are not the measure of completion.
 
-## Generate a separate cohort
+## Generate a separate five-workflow cohort
 
 Use Python 3.10+, a signed-in Codex CLI supporting the requested models, and a fresh private directory **outside** this repository. Set B to the absolute path of this directory containing sessions.py and R to an absolute release binary. The following commands consume account usage. Repeat the first two commands with 2 and 3, then verify. Review each batch before executing it. New generations are manual only.
 

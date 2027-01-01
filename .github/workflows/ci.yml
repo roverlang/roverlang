@@ -108,6 +108,8 @@ jobs:
         run: python3 benchmarks/beta/replay.py
       - run: python3 benchmarks/advanced/verify.py
       - run: python3 benchmarks/comparison/replay.py
+      - name: Require RC4 generation targets after replay
+        run: python3 benchmarks/beta/cohort.py
       # The private key is ephemeral and outside the checkout. Select only
       # the package, its manifest, detached signature and test public key.
       - name: Retain explicitly requested test packages
