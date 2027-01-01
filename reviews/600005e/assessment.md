@@ -1,0 +1,27 @@
+# Roverlang RC1 independent control assurance review
+
+**2027-01-01 · Reviewer: OpenAI Codex, an AI reviewer separate from the implementation.** This is a read-only engineering assessment under the independent-review remit. Human certification and legal clearance remain outside its scope. [Review remit](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/docs/independent-review.md)
+
+**Scope and direct verification.** The clean checkout was at `600005e43dac7baec36a78cf53fdcf2a06397211`. I matched the supplied source archive and diff to the checkout. Runtime source, Rust tests and `Cargo.lock` are unchanged from `96763f4`. The review includes packaging at `ebf20a8` and the subsequent custody changes. I ran `test_notices.py` successfully and inspected all six ZIPs without extraction or execution. I verified executable architecture headers, archived lockfiles and licenses, target inventories, reviewed notice hashes and detached signatures against the supplied disposable public keys. I reviewed `test_release_set.py` from source because running it writes files and signs fixtures.
+
+**Runtime conformance.** Source and existing tests support the documented trust model. Lua, CLI, JSON and MCP share a registry that checks operation selection before handler validation and effects. Resource grants remain separate, and MCP keeps launch grants across calls. Existing tests assert effect-free refusals and redacted audited failures. Use trusted scripts, one process per client, host-enforced isolation and egress controls, and protected output. Child processes retain OS authority, and native dependencies still require supervision. [SECURITY.md](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/SECURITY.md) · [Registry](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/src/registry.rs#L158) · [MCP](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/src/mcp.rs#L311)
+
+**Reported evidence.** Workflow `53151281540` reports six native jobs plus advisory and license checks successful. The supplied RustSec snapshot reports zero findings or warnings across 231 dependencies. `final.log` records macOS ARM64 runtime, hardening, package rehearsal and rollback from 0.13.0. CI supplies no predecessor to the rollback step. I did not rebuild, rerun runtime checks or refresh advisory data. [CI summary](ci.json) · [Workflow](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/.github/workflows/ci.yml#L72) · Local test log (retained privately)
+
+## Findings and disposition
+
+- **High for production · Publisher custody is inactive.** Read-only CI retains test artifacts, while the proposed offline ceremony separates approval, signing and fingerprint authentication. The owner must name the custodian, separate approver and recovery contact, establish the authenticated fingerprint channel, and witness hardware, second-machine verification and recovery checks. Device loss can interrupt signing continuity. [Workflow](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/.github/workflows/ci.yml#L84) · [Custody procedure](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/docs/signing.md)
+- **Medium · Final package assurance is incomplete.** The release-set test uses placeholder files and bypasses ZIP inspection. The six inventories cover 166 reviewed package versions and 331 indexed texts, including nested and embedded notices. Rust attribution was present, but its verifier checks only for nonempty files. Release engineering should rehearse the full stable workflow on six real packages, retain build-to-digest records, and independently compare final crate and compiler notices with upstream inputs. [Release-set test](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/scripts/test_release_set.py#L28) · [Notice verifier](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/scripts/notices.py#L81)
+
+**Private RC:** Suitable for continued controlled evaluation through the existing private channel, subject to owner acceptance of the documented residual risks. **Production:** Hold enrollment and publication pending closure and retest, named risk owners, a confirmed reporting and response owner, verified support minimums, and an authenticated release decision on the final revision. [Release holds](https://github.com/roverlang/roverlang/blob/600005e43dac7baec36a78cf53fdcf2a06397211/docs/security-review.md#L21)
+
+### Verified ZIP SHA-256 digests
+
+| Target | SHA-256 |
+|---|---|
+| Linux ARM64 | `8f255ad85e227a4d0003a1ce6176f3823183ce99675f89297d18981d716ce08e` |
+| Linux x86-64 | `d14b07309915ca04deeef3b45c8bd887758f7a3f30c04014e81e10013064b8a1` |
+| macOS ARM64 | `39122cc9bfd837ef28d58cd4af1b1516333862bc382b174ad854cf43bec66af3` |
+| macOS x86-64 | `8de968246d7adef18c47504971efd356f8b241ec19329ee6d542a505069b7c58` |
+| Windows ARM64 | `da0413f06ab60103c12ac1ed70743970a5712256d302437fbd0f8e79c9fd0b3d` |
+| Windows x86-64 | `e93debd2e0579b7fe329e45f20990af3e3e1f794669a8d20e9a9cbbc57f15dbc` |
