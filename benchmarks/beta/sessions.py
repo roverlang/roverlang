@@ -61,11 +61,16 @@ def generate(job):
         if "--diagnostics" in sys.argv[3:]:
             # Keep richer feedback a separate experimental condition.
             hints = [x["diagnostic"] for x in report["cases"] if "diagnostic" in x]
-            check = subprocess.run([exe, "check", last.with_suffix(".lua"), "--json"],
-                                   capture_output=True, timeout=10)
+            check = subprocess.run(
+                [exe, "check", last.with_suffix(".lua"), "--json"],
+                capture_output=True,
+                timeout=10,
+            )
             error = json.loads(check.stdout).get("error")
             if error:
-                hints.append({k:error[k] for k in ("code","line","suggestion") if k in error})
+                hints.append(
+                    {k: error[k] for k in ("code", "line", "suggestion") if k in error}
+                )
             prompt += "\nDiagnostics: " + json.dumps(hints)
     prompt += (
         "\n\nUse only this message. Do not call tools. Return plain Lua source only."

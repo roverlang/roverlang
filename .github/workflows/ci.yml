@@ -54,3 +54,4 @@ jobs:
         run: python3 scripts/roverbench.py
       - name: Verify workflow controls and replay accepted agent scripts
         run: python3 benchmarks/beta/replay.py
+      - run: python3 benchmarks/advanced/verify.py
