@@ -37,6 +37,8 @@ pub(crate) struct Grants {
     writes: Vec<Root>,
     deletes: Vec<Root>,
     pub(crate) variables: Vec<String>,
+    operations: std::collections::BTreeSet<String>,
+    pub(crate) read_origins: Vec<url::Origin>,
     pub(crate) origins: Vec<url::Origin>,
     pub(crate) programs: Vec<PathBuf>,
 }
@@ -63,6 +65,8 @@ impl Context {
                 variables: vec![],
                 programs: vec![],
                 origins: vec![],
+                read_origins: vec![],
+                operations: Default::default(),
             },
         })
     }
@@ -98,6 +102,12 @@ impl Context {
         Ok(())
     }
 
+    /// Hosts that omit the optional operation list retain normal discovery.
+    /// A named operation still needs its own resource grants.
+    pub fn permits_operation(&self, name: &str) -> bool {
+        self.grants.operations.is_empty() || self.grants.operations.contains(name)
+    }
+
     /// Parse one trusted host grant. Repeating a flag accumulates authority
     /// for this invocation only. File operations never consult the environment.
     pub fn grant(&mut self, flag: &str, value: &str) -> Result<()> {
@@ -113,7 +123,15 @@ impl Context {
                     self.grants.db_writes.push(file);
                 }
             }
-            "--allow-net" => {
+            "--allow-op" => {
+                if !crate::registry::known(value) {
+                    return Err(Failure::invalid(
+                        "Expected an exact registered operation name",
+                    ));
+                }
+                self.grants.operations.insert(value.to_owned());
+            }
+            "--allow-net" | "--allow-net-read" => {
                 let url = network_url(value)?;
                 // A path on a grant could imply narrower authority than we enforce.
                 let authority = value.split_once("://").unwrap().1;
@@ -127,7 +145,11 @@ impl Context {
                         "Expected an HTTP(S) origin without a path",
                     ));
                 }
-                self.grants.origins.push(url.origin());
+                if flag == "--allow-net-read" {
+                    self.grants.read_origins.push(url.origin());
+                } else {
+                    self.grants.origins.push(url.origin());
+                }
             }
             "--allow-env" if !value.contains('=') => self.grants.variables.push(value.to_owned()),
             "--allow-exec" => {

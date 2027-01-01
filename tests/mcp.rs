@@ -293,3 +293,21 @@ fn over_budget_tree_does_not_poison_next_message() {
     assert_eq!(c.recv(json!(9))["result"], json!({}));
     c.finish();
 }
+
+#[test]
+fn host_ceiling_filters_discovery_and_survives_worker_reset() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::new(dir.path(), &["--allow-write=.", "--allow-op=system.os"]);
+    c.start("2025-11-25");
+    c.send(json!({"jsonrpc":"2.0","id":1,"method":"tools/list"}));
+    let listing = c.recv(json!(1));
+    let tools = listing["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "system.os");
+    c.call(json!(2), "system.os", json!({}));
+    assert_eq!(c.recv(json!(2))["result"]["isError"], false);
+    c.call(json!(3), "fs.write", json!({"path":"out","text":"x"}));
+    assert_eq!(c.recv(json!(3))["error"]["code"], -32602);
+    assert!(!dir.path().join("out").exists());
+    c.finish();
+}

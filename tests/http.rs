@@ -293,3 +293,30 @@ fn failed_download_preserves_destination() {
     assert_eq!(get("bin", true, 3)["result"], 3);
     assert_eq!(fs::read(out).unwrap(), b"\0\xffx");
 }
+
+#[test]
+fn read_only_origin_preserves_safe_methods_and_denies_mutations() {
+    let f = Fixture::new();
+    for method in ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] {
+        let args = json!({"url":format!("{}/end",f.origin),"options":{"method":method}});
+        let out = f
+            .command()
+            .arg(format!("--allow-net-read={}", f.origin))
+            .args(["call", "http.request", "--json", &args.to_string()])
+            .output()
+            .unwrap();
+        let reply: Value = serde_json::from_slice(&out.stdout).unwrap();
+        if matches!(method, "GET" | "HEAD") {
+            assert_eq!(reply["result"]["status"], 200, "{reply}");
+        } else {
+            assert_eq!(reply["error"]["code"], "PERMISSION_DENIED", "{reply}");
+        }
+    }
+    let out = f
+        .command()
+        .arg(format!("--allow-net-read={}/start", f.origin))
+        .args(["system", "os"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+}

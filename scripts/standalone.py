@@ -66,8 +66,11 @@ class Fixture(BaseHTTPRequestHandler):
         pass
 
 
-def verify(work):
-    binary = Path(shutil.copy2(REPO / "target/release" / NAME, work))
+def verify(work, package=None):
+    """Repeat the tests on unpacked examples when qualifying an archive."""
+    source = package or REPO
+    executable = package / NAME if package else REPO / "target/release" / NAME
+    binary = Path(shutil.copy2(executable, work))
     imports(binary)
     env = {"PATH": ""}
     if os.name == "nt":
@@ -92,7 +95,7 @@ def verify(work):
     assert json.loads(reply) == {"success": True, "result": "hello\r\n"}
 
     # Check all six data modules together against an independent result.
-    shutil.copy2(REPO / "examples/data.lua", work)
+    shutil.copy2(source / "examples/data.lua", work)
     assert not run("check", "data.lua")
     assert json.loads(run("run", "data.lua")) == [{
         "id": "001", "label": "雪", "label_base64": "6Zuq",
@@ -102,7 +105,7 @@ def verify(work):
     (work / "src").mkdir()
     (work / "src" / "release.txt").write_bytes(b"abc")
     for example in ("hello.lua", "filesystem.lua", "build.lua"):
-        shutil.copy2(REPO / "examples" / example, work)
+        shutil.copy2(source / "examples" / example, work)
         assert not run("check", example)
         output = run("--allow-read=.", "--allow-write=.", "run", example)
         if example == "hello.lua":
@@ -113,7 +116,7 @@ def verify(work):
 
     # Exercise removal only in this isolated directory. The example creates
     # a unique subtree and must leave the pre-existing inventory intact.
-    shutil.copy2(REPO / "examples/tree.lua", work)
+    shutil.copy2(source / "examples/tree.lua", work)
     before = set(work.iterdir())
     assert not run("check", "tree.lua")
     files = run("--allow-read=.", "--allow-write=.", "--allow-delete=.", "run", "tree.lua")
@@ -121,18 +124,18 @@ def verify(work):
     assert set(work.iterdir()) == before
 
     # Launch the copied binary by exact path without a shell or PATH lookup.
-    shutil.copy2(REPO / "examples/process.lua", work)
+    shutil.copy2(source / "examples/process.lua", work)
     env["ROVER_EXE"] = str(binary)
     assert not run("check", "process.lua")
     version = run("--allow-env=ROVER_EXE", f"--allow-exec={binary}", "run", "process.lua")
     assert version.strip() == run("--version").strip()
 
     # The verifier supplies a loopback service. No Internet access is needed.
-    shutil.copy2(REPO / "examples/http.lua", work)
+    shutil.copy2(source / "examples/http.lua", work)
     assert not run("check", "http.lua")
     # Build the input with an independent implementation. The executable
     # should also produce archives readable by standard Python tools.
-    shutil.copy2(REPO / "examples/archive.lua", work)
+    shutil.copy2(source / "examples/archive.lua", work)
     assert not run("check", "archive.lua")
     member = "nested/雪.bin"
     payload = bytes(range(256))
@@ -148,12 +151,12 @@ def verify(work):
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            result = run("--allow-env=ROVER_ORIGIN", f"--allow-net={origin}",
+            result = run("--allow-env=ROVER_ORIGIN", f"--allow-net-read={origin}",
                          "--allow-write=.", "run", "http.lua")
             assert result.strip() == "3"
             assert (work / "artifact.bin").read_bytes() == bytes([0, 128, 255])
             count = run("--allow-env=ROVER_ORIGIN", "--allow-env=ROVER_SHA256",
-                        f"--allow-net={origin}", "--allow-read=.", "--allow-write=.",
+                        f"--allow-net-read={origin}", "--allow-read=.", "--allow-write=.",
                         "run", "archive.lua")
             assert int(count) == len(payload)
             assert (work / "restored" / member).read_bytes() == payload
@@ -168,7 +171,7 @@ def verify(work):
 
     # Exercise a constraint rollback and read committed data from a second
     # process. Only the exact database grants are supplied to the Lua script.
-    shutil.copy2(REPO / "examples/sqlite.lua", work)
+    shutil.copy2(source / "examples/sqlite.lua", work)
     assert not run("check", "sqlite.lua")
     read = "--allow-db-read=tasks.db"
     expected = [{"id": 1, "name": "Review O'Brien's build 雪", "done": 1}]

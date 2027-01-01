@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.13.0 verified private candidate. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
+**Current stage:** 1.0.0-rc.1 private qualification. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -147,6 +147,10 @@ See [verification, results and remaining gaps](verification-0.10-0.13.md). Luna 
 | 0.9 | Hardening, audit, resource budgets and platform coverage | Test policy boundaries, cancellation, secret redaction, process isolation assumptions and supported dry runs. Record residual risks and run release candidates on target hardware |
 
 Permissions and diagnostics evolve with each module. Hardening reviews the whole system. Keep the library focused on common operations. Roughly 100–150 operations is a planning estimate, not a release requirement.
+
+## 1.0.0-rc.1 · Private qualification
+
+See [RC1 notes](rc1.md) and [security review](security-review.md). Require the locked-dependency audit, six native jobs, packaged interface checks, tamper rejection and offline rollback before evaluating promotion. Production signing and distribution are separate decisions.
 
 ## 1.0 · Stable release checklist
 

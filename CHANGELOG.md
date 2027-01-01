@@ -1,0 +1,20 @@
+# Changelog
+
+## 1.0.0-rc.1 · Private candidate
+
+- Restrict registry calls with repeatable `--allow-op=NAME` and scope HTTP origins to GET and HEAD with `--allow-net-read=ORIGIN`.
+- Limit API and MCP discovery to selected operations. Audit mode now withholds free-form structured failure details. Use error codes for automated decisions.
+- Exercise installed examples and MCP discovery in the package rehearsal. Verify the signed manifest and archive bytes before extraction. Include a verification helper, policy, inventory and notices.
+- Keep the 53 operation schemas unchanged. See [migration and release notes](docs/rc1.md).
+
+## 0.13.0
+
+Bound JSON inputs before allocation, exercise contention and cancellation, and record resource targets and agent replay.
+
+## 0.10.0 through 0.12.0
+
+Added Luna and Sol benchmarks, Lua preflight, executable module guidance and advanced workflow fixtures.
+
+## Through 0.9.5
+
+Established the embedded Lua runtime, registry, CLI, JSON and MCP interfaces, permission grants, portable standard library and offline release rehearsals.

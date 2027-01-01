@@ -20,7 +20,7 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=/usr/bin/cc
 ```
 
-Run the additional release gates after building the release executable. OpenSSL is required on the verification host for temporary rehearsal signatures.
+Run `cargo audit --deny warnings` with cargo-audit 0.23.0 and a freshly fetched advisory database. Run the additional release gates after building the release executable. OpenSSL is required on the verification host for temporary rehearsal signatures.
 
 ```sh
 python3 scripts/regressions.py target/release/roverlang

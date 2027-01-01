@@ -19,7 +19,7 @@ macro_rules! line { ($($arg:tt)*) => {emit(format_args!($($arg)*))?}; }
 const HELP: &str = "Roverlang — portable automation with embedded Lua
 
 Usage: roverlang [grants] [--audit] [--dry-run] <command>
-  --audit              Log operation metadata on stderr
+  --audit              Log operation metadata and redact structured failure details
   --dry-run            Preview call only: fs.write, fs.copy, fs.move, json.write
   run <file> [--json | --input-json <value or ->] [-- args...]\n  arg[1] is the first argument. In JSON mode use rover.input() and rover.result(value).\n  check <file> [--json] | eval <source>
   mcp                  Serve MCP tools over stdio
@@ -29,6 +29,8 @@ Usage: roverlang [grants] [--audit] [--dry-run] <command>
   --help | --version
 
 Grants (repeatable): --allow-read=DIR --allow-write=DIR --allow-delete=DIR --allow-env=NAME --allow-exec=FILE --allow-net=ORIGIN
+  --allow-op=NAME       Restrict registry calls to exact names (repeatable)
+  --allow-net-read=ORIGIN  Permit GET and HEAD only
   --allow-db-read=FILE --allow-db-write=FILE (mutations need both database grants)
 Use trusted scripts only. Check validates syntax and direct calls without executing.";
 
@@ -151,7 +153,10 @@ fn read_script(path: &str) -> io::Result<Vec<u8>> {
 }
 
 fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
-    let ops = registry();
+    let mut ops = registry();
+    if matches!(args.first().map(String::as_str), Some("guide" | "api")) {
+        ops.retain(|op| ctx.permits_operation(op.name));
+    }
     match args {
         [action] if action == "mcp" => roverlang::mcp::serve(ctx, ops)?,
         [flag] if flag == "--version" || flag == "-V" => {
@@ -181,7 +186,7 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
                 "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans. A ? marks an optional argument.\nLua uses json.null and json.array() for null and empty arrays."
             );
             line!(
-                "Modules are preloaded globals. Use sqlite.query directly, without require or a rover. prefix. Pass arguments positionally. HTTP returns one table. Preserve the caller's full origin including port, e.g. http://127.0.0.1:8080. Empty query results are truthy, so test #rows. Failures raise Lua errors. Use pcall to handle them.\n{}",
+                "Modules are preloaded globals. Use sqlite.query directly, without require or a rover. prefix. Pass arguments positionally. HTTP returns one table. Use the exact origin from input, including its variable port. Do not hard-code an address. rover.result stages a value and execution continues. Use return to exit early. Empty query results are truthy, so test #rows. Failures raise Lua errors. Use pcall to handle them.\n{}",
                 include_str!("../examples/guide.lua")
             );
             inspect(&ops, None, false)?;
@@ -283,6 +288,7 @@ fn main() -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
+            let exit_code = if e.code == "USAGE" { 2 } else { 1 };
             if e.code == "OUTPUT_IO" {
                 let _ = writeln!(
                     io::stderr(),
@@ -290,6 +296,7 @@ fn main() -> ExitCode {
                     json!({"event":"failure","status":"OUTPUT_IO"})
                 );
             } else if json_error {
+                let e = if audit { e.redacted() } else { e };
                 let _ = emit(format_args!("{}", json!({"success":false,"error":e})));
             } else if audit {
                 let _ = writeln!(
@@ -300,7 +307,7 @@ fn main() -> ExitCode {
             } else {
                 let _ = writeln!(io::stderr(), "{e}");
             }
-            ExitCode::from(if e.code == "USAGE" { 2 } else { 1 })
+            ExitCode::from(exit_code)
         }
     }
 }

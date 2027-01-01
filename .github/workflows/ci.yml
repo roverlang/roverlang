@@ -9,6 +9,16 @@ permissions:
   contents: read
 
 jobs:
+  advisories:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup default stable
+      - run: cargo install cargo-audit --version 0.23.0 --locked
+      - run: cargo audit --deny warnings
   test:
     strategy:
       fail-fast: false
@@ -56,3 +66,17 @@ jobs:
       - name: Verify workflow controls and replay accepted agent scripts
         run: python3 benchmarks/beta/replay.py
       - run: python3 benchmarks/advanced/verify.py
+      # The private key is ephemeral and outside the checkout. Select only
+      # the package, its manifest, detached signature and test public key.
+      - name: Retain private candidate for review
+        if: github.event.repository.private && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: roverlang-rc-${{ matrix.os }}-${{ matrix.arch }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            target/rehearsal/*-test.zip
+            target/rehearsal/*-test.sha256
+            target/rehearsal/*-test.sig
+            target/rehearsal/*-test.test.pub

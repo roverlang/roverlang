@@ -308,7 +308,9 @@ fn event_loop(
 
 /// Only the host constructs the context. Every call uses the original pinned
 /// handles and typed operation handler, with its own cancellation token.
-pub fn serve(mut ctx: Context, ops: Vec<Operation>) -> Result<()> {
+pub fn serve(mut ctx: Context, mut ops: Vec<Operation>) -> Result<()> {
+    // Listing and name lookup share this filtered catalog for the session.
+    ops.retain(|op| ctx.permits_operation(op.name));
     let (tx, events) = mpsc::sync_channel(2);
     let reader = tx.clone();
     thread::spawn(move || {
@@ -328,7 +330,8 @@ pub fn serve(mut ctx: Context, ops: Vec<Operation>) -> Result<()> {
                 };
                 let result = ctx
                     .checkpoint()
-                    .and_then(|_| catalog[job.index].invoke(&ctx, job.args));
+                    .and_then(|_| catalog[job.index].invoke(&ctx, job.args))
+                    .map_err(|e| if ctx.call.audit { e.redacted() } else { e });
                 if tx.send(Event::Done(job.id, result)).is_err() {
                     break;
                 }

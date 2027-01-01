@@ -138,6 +138,14 @@ fn shape(root: &Value, schema: &Value, input: &Value) -> Result<()> {
     Ok(())
 }
 
+/// Only descriptor-owned names are safe for policy selection and audited
+/// error envelopes. Cache names independently of per-invocation grants.
+pub(crate) fn known(name: &str) -> bool {
+    static NAMES: std::sync::LazyLock<BTreeSet<&'static str>> =
+        std::sync::LazyLock::new(|| registry().into_iter().map(|op| op.name).collect());
+    NAMES.contains(name)
+}
+
 impl Operation {
     /// Opt in only when the handler checks preview before its first mutation.
     pub(crate) fn previewable(mut self) -> Self {
@@ -153,6 +161,11 @@ impl Operation {
         let result = ctx
             .checkpoint()
             .and_then(|_| {
+                // Enforce the ceiling here even for direct library callers.
+                // Discovery filtering alone cannot authorize an invocation.
+                if !ctx.permits_operation(self.name) {
+                    return Err(Failure::denied());
+                }
                 if ctx.call.preview && !self.dry_run {
                     return Err(Failure::new(
                         "PREVIEW_UNSUPPORTED",

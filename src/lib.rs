@@ -60,6 +60,20 @@ impl Failure {
         self.location = Some(Box::new(Location { line, suggestion }));
         self
     }
+    /// Rebuild from safe metadata. Paths, field names, VM messages and
+    /// suggestions may contain script text or data from a remote service.
+    pub fn redacted(self) -> Self {
+        let operation = if matches!(
+            self.operation.as_str(),
+            "run" | "check" | "cli" | "api" | "mcp"
+        ) || registry::known(&self.operation)
+        {
+            self.operation.as_str()
+        } else {
+            "cli"
+        };
+        Self::new(self.code, "Details withheld in audit mode").in_op(operation)
+    }
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new("INVALID_ARGUMENT", message)
     }

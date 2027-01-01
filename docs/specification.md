@@ -1,6 +1,6 @@
-# Roverlang v0.9 specification
+# Roverlang 1.0.0-rc.1 specification
 
-**Implemented alpha contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives, SQLite and MCP over stdio. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Candidate v1 contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives, SQLite and MCP over stdio. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 
@@ -47,7 +47,13 @@ Place `--audit` before the command to emit one JSON line on stderr per completed
 {"event":"operation","operation":"fs.write","effects":"write file","dry_run":true,"status":"OK"}
 ```
 
+With audit enabled, structured CLI errors and MCP tool failures retain a stable code and retry flag. Caller-supplied paths, arbitrary operation names, diagnostic text, hints and field details are suppressed. Successful output and MCP request IDs are still data. Lua code can inspect protected call errors internally.
+
 Status describes the handler outcome. A successful child invocation can return a nonzero child exit code. The effect description comes from the operation definition. It does not confirm publication. Non-machine failures also emit a `failure` event containing only a status. Argument decoding never includes the rejected value in a schema mismatch message. Audit mode rejects child `stream: true` before launch. The Lua `warn` global is disabled. See [audit limitations](hardening.md#audit-coverage) for data outside this log.
+
+## Operation selection
+
+The host can repeat `--allow-op=NAME` before a command. Invalid names and wildcard patterns fail at startup. CLI, JSON and Lua dispatch still require the appropriate resource grants and return `PERMISSION_DENIED` for operations outside the selection. API listings and the guide catalog reflect the selected names. Examples illustrate the complete runtime. The preflight checker validates names against the runtime independent of execution policy. MCP discovery and lookup use the same selected catalog. A hidden tool receives the ordinary unknown-tool response. This selection is fixed for the session.
 
 ## MCP over stdio
 
@@ -185,6 +191,8 @@ Grants precede the command and may repeat. Values are literal, with no wildcard 
 | `--allow-delete=DIR` | Remove or move entries beneath this directory. Independent of read and write |
 | `--allow-db-read=FILE` | Query one existing SQLite file |
 | `--allow-db-write=FILE` | With a read grant for that file, create or modify the database and manage its rollback journal |
+| `--allow-op=NAME` | Select an exact registered name. Repeat for multiple names. Omit for the full registry. This grants no resource access |
+| `--allow-net-read=ORIGIN` | Restrict an HTTP(S) origin to GET and HEAD. A broader grant for the same origin permits other supported methods |
 | `--allow-net=ORIGIN` | Connect to an HTTP or HTTPS origin, for example `https://api.example.org`. All paths and supported methods are included |
 | `--allow-env=NAME` | Read exactly this name. Missing values become JSON null and Lua `json.null` |
 | `--allow-exec=FILE` | Launch an existing trusted executable by path. No PATH search. Use an explicit `.exe` on Windows |

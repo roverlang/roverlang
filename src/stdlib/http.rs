@@ -125,7 +125,11 @@ fn headers(input: &BTreeMap<String, String>) -> Result<HeaderMap> {
 fn send(ctx: &Context, raw: &str, options: &Options, tls: TlsConfig) -> Result<Response<Body>> {
     let mut url = network_url(raw)?;
     let origin = url.origin();
-    if !ctx.grants.origins.contains(&origin) {
+    // Authorize before constructing the transport. Redirects below keep
+    // both the original method and origin. GET can still transmit data.
+    let read = matches!(options.method, Method::Get | Method::Head);
+    if !(ctx.grants.origins.contains(&origin) || read && ctx.grants.read_origins.contains(&origin))
+    {
         return Err(Failure::denied());
     }
     let timeout = options.timeout.unwrap_or(30);
@@ -140,7 +144,6 @@ fn send(ctx: &Context, raw: &str, options: &Options, tls: TlsConfig) -> Result<R
         Method::Patch => "PATCH",
         Method::Delete => "DELETE",
     };
-    let read = matches!(options.method, Method::Get | Method::Head);
     if read && options.body.is_some() {
         return Err(Failure::invalid("GET and HEAD cannot have a body"));
     }

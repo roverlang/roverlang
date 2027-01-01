@@ -6,9 +6,11 @@ Roverlang is a cross-platform automation runtime for humans and AI agents. The g
 
 See the [agent benchmark](benchmarks/beta/README.md) for generation and offline replay. Run the [advanced examples](benchmarks/advanced/README.md) to verify issue maintenance, synchronization, backups, log reports and deployment rollback.
 
+See [RC1 notes](docs/rc1.md) and [private reporting guidance](SECURITY.md). For agent jobs, restrict the catalog with repeatable `--allow-op=NAME` flags in addition to the required resource grants.
+
 ## Try the common runtime
 
-**Development build 0.13.0.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
+**Private release candidate 1.0.0-rc.1.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
 
 Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 and SQLite 3.55.0 are compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
@@ -66,13 +68,13 @@ Use the release executable as a local stdio server. For clients that use `mcpSer
   "mcpServers": {
     "roverlang": {
       "command": "/absolute/path/to/roverlang",
-      "args": ["--allow-read=/absolute/path/to/project", "mcp"]
+      "args": ["--allow-op=fs.read", "--allow-op=time.format", "--allow-read=/absolute/path/to/project", "--audit", "mcp"]
     }
   }
 }
 ```
 
-Ask the client to list tools and call `time.format` with `{"milliseconds":0}`. Expect `1970-01-01T00:00:00Z`. A call to `fs.write` with this configuration returns `PERMISSION_DENIED`. The client can inspect `structuredContent.error` and continue. See the [stdio contract](docs/specification.md#mcp-over-stdio) for framing, cancellation and limits.
+Ask the client to list tools and call `time.format` with `{"milliseconds":0}`. Expect `1970-01-01T00:00:00Z`. Only `fs.read` and `time.format` are advertised. A call to an unlisted tool such as `fs.write` returns the unknown-tool error. See the [stdio contract](docs/specification.md#mcp-over-stdio) for framing, cancellation and limits.
 
 ## Find files and manage temporary work
 
@@ -127,7 +129,7 @@ export ROVER_EXE="$PWD/target/release/roverlang"
 "$ROVER_EXE" --allow-exec="$ROVER_EXE" process run "$ROVER_EXE" '{"args":["--version"],"stream":true}'
 ```
 
-Look for `roverlang 0.13.0` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
+Look for `roverlang 1.0.0-rc.1` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
 
 ## Fetch JSON and download a file
 
@@ -139,7 +141,7 @@ target/release/roverlang api http.download --json
 python3 scripts/standalone.py
 ```
 
-For your own service, grant one origin with `--allow-net=https://api.example.org`. This permits **every path and supported method** at that origin. Downloads also require `--allow-write=DIR`. See the [HTTP contract](docs/specification.md#http-and-downloads) for a REST example, redirect behavior and response limits.
+For GET and HEAD, prefer `--allow-net-read=https://api.example.org`. For other methods, grant one origin with `--allow-net=https://api.example.org`. This permits **every path and supported method** at that origin. Downloads also require `--allow-write=DIR`. See the [HTTP contract](docs/specification.md#http-and-downloads) for a REST example, redirect behavior and response limits.
 
 ## Turn CSV into a report
 
@@ -202,7 +204,7 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
-| [Specification](docs/specification.md) | v0.13 commands, 53 operations, permissions and errors |
+| [Specification](docs/specification.md) | RC1 commands, 53 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
 | [0.10–0.13 verification](docs/verification-0.10-0.13.md) | Model trials, advanced workflows, resilience and six-platform measurements |
 | [0.9.x verification](docs/verification-0.9.x.md) | Regression fixes, script inputs, cross-platform contracts and packaging |
