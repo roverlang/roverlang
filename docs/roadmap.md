@@ -156,6 +156,10 @@ See [RC1 notes](rc1.md) and [security review](security-review.md). Require the l
 
 See [RC2 gates](rc2.md). Keep production credentials offline and unprovisioned.
 
+## 1.0.0-rc.3 · Agent evaluation
+
+See [RC3](rc3.md). Require actual agent generations, replay, recovery and performance evidence.
+
 ## 1.0 · Stable release checklist
 
 - [x] Freeze versioned schemas, stable errors and operation semantics. Document deprecation, migration and compatibility policies.

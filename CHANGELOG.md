@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.0-rc.3 · Private evaluation
+
+- Evaluate automation across four scripting environments. Keep the frozen registry and grant model unchanged. See [RC3](docs/rc3.md).
+
 ## 1.0.0-rc.2 · Distribution rehearsal
 
 - Freeze API v1, declare private platform floors, add target-specific SBOMs and verify compiler attribution. Rehearse native upgrades and six-package signing with disposable keys. See [RC2](docs/rc2.md).

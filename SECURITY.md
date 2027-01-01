@@ -4,7 +4,7 @@
 
 For this private candidate, contact the repository administrator (GitHub @urban233) directly through the private channel used to arrange access. If you have no direct contact, ask the person who invited you to arrange a confidential introduction. Send only the version, platform, impact and a minimal example using synthetic data. Omit credentials, production URLs, database contents and raw audit logs. Do not put sensitive details into repository issues, discussions or public channels.
 
-The repository administrator owns private triage. Target an acknowledgement within two business days. For suspected signing compromise or exposure of sensitive data, suspend distribution immediately and escalate privately to the owner. Reproduce with synthetic inputs, coordinate a fix, test the affected targets, and tell the reporter the disposition before closing. Confirm a dedicated externally reachable reporting channel and on-call coverage before external distribution. The current review covers the 1.0.0-rc.2 candidate. Pre-release builds have no long-term support commitment.
+The repository administrator owns private triage. Target an acknowledgement within two business days. For suspected signing compromise or exposure of sensitive data, suspend distribution immediately and escalate privately to the owner. Reproduce with synthetic inputs, coordinate a fix, test the affected targets, and tell the reporter the disposition before closing. Confirm a dedicated externally reachable reporting channel and on-call coverage before external distribution. The current review covers the 1.0.0-rc.3 candidate. Pre-release builds have no long-term support commitment.
 
 ## Deployment boundaries
 

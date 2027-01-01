@@ -62,7 +62,7 @@ jobs:
         with:
           persist-credentials: false
           path: target/predecessor
-          ref: 600005e43dac7baec36a78cf53fdcf2a06397211
+          ref: 2f19a5d89bb9c152fc163efcd4240243a2ce23a7
       - name: Build the predecessor before reusing its locked dependencies
         run: python3 scripts/predecessor.py
       - run: rustc -vV
