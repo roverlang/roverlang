@@ -12,6 +12,12 @@ For 1.x, preserve existing names, argument order, return shapes, permission requ
 - Check `dry_run` on a descriptor or `roverlang/dryRun` in MCP metadata before invoking CLI preview. MCP does not accept a per-request preview switch.
 - Existing text-mode scripts continue to work. Put literal parameters after `--`. Use structured mode only with scripts that explicitly produce a result.
 
+## Migrating from 0.9.5
+
+- Review `check` diagnostics for direct calls. Execution is independent of preflight. Unknown globals and inferred argument counts are best-effort checks. Clients can display optional `line` and `suggestion` fields.
+- Budget the whole request under 200,000 JSON values, including the root and any transport wrapper. Split large read-only requests when possible. Keep related writes atomic.
+- Tool names, operation schemas and grants remain covered by the v1 snapshot.
+
 ## Candidate targets
 
 The [CI matrix](../.github/workflows/ci.yml) uses [GitHub-hosted runner labels](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Every job checks the architecture reported by the running executable. A runner image establishes a tested configuration only after the job passes. It cannot establish the oldest compatible OS or system libraries.

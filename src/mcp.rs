@@ -286,7 +286,7 @@ fn event_loop(
         let response = match event {
             Some(Event::Frame(Ok(msg), size)) => session.receive(msg, size, ops, jobs),
             Some(Event::Frame(Err(e), _)) if e.code == "LIMIT_EXCEEDED" => {
-                Some(error(&Value::Null, -32600, "Request exceeds 16 MiB"))
+                Some(error(&Value::Null, -32600, &e.message))
             }
             Some(Event::Frame(Err(_), _)) => Some(error(&Value::Null, -32700, "Parse error")),
             Some(Event::Done(id, result)) => session.complete(id, result),

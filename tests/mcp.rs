@@ -275,3 +275,21 @@ fn oversized_record_cannot_smuggle_a_second_request() {
     assert_eq!(c.recv(json!(2))["result"], json!({}));
     c.finish();
 }
+
+#[test]
+fn over_budget_tree_does_not_poison_next_message() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut c = Client::new(tmp.path(), &[]);
+    c.start("2025-11-25");
+    // This valid JSON fits comfortably inside the byte budget.
+    writeln!(
+        c.child.stdin.as_mut().unwrap(),
+        "[{}0]",
+        "0,".repeat(199999)
+    )
+    .unwrap();
+    assert_eq!(c.recv(Value::Null)["error"]["code"], -32600);
+    c.send(json!({"jsonrpc":"2.0","id":9,"method":"ping"}));
+    assert_eq!(c.recv(json!(9))["result"], json!({}));
+    c.finish();
+}

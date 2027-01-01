@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** v0.9.5 private release rehearsal. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) defines v0.9. Check off work only when its tests and documentation are in the repository.
+**Current stage:** v0.13.0 private candidate verification. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 

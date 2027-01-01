@@ -8,17 +8,23 @@ for directory in sorted(Path("trials").glob("*/*")):
     model = directory.parent.name
     task, trial = directory.name.split("-")
     passed = False
+    attempt = 0
     for attempt, source in enumerate(sorted(directory.glob("a*.lua")), 1):
         assert not passed and source.stem == f"a{attempt}"
-        record = json.loads((directory / f"model{attempt}.json").read_text())
+        record = json.loads(
+            (directory / f"model{attempt}.json").read_text(encoding="utf-8")
+        )
         assert record["model"] == model and set(record["items"]) <= {
             "agent_message",
             "reasoning",
         }
         raw = record["answer"]
         match = re.fullmatch(r"\s*```(?:lua)?\s*\n(.*?)\n```\s*", raw, re.S | re.I)
-        assert source.read_text() == (match.group(1) if match else raw).strip() + "\n"
-        report = json.loads(source.with_suffix(".json").read_text())
+        assert (
+            source.read_text(encoding="utf-8")
+            == (match.group(1) if match else raw).strip() + "\n"
+        )
+        report = json.loads(source.with_suffix(".json").read_text(encoding="utf-8"))
         cases = report["cases"]
         assert (
             len(cases)
@@ -34,6 +40,9 @@ for directory in sorted(Path("trials").glob("*/*")):
             x["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
             for x in cases
         )
+        assert all(x["task"] == task for x in cases)
+        assert report["passed"] == sum(x["passed"] for x in cases)
+        assert report["false_successes"] == sum(x["false_success"] for x in cases)
         passed = all(x["passed"] for x in cases)
         usage = record["usage"][0]
         rows.append(
@@ -46,7 +55,7 @@ for directory in sorted(Path("trials").glob("*/*")):
                 cases=len(cases),
                 passed=report["passed"],
                 false_success=report["false_successes"],
-                syntax_ok=subprocess.run(
+                check_ok=subprocess.run(
                     [sys.argv[1], "check", source], capture_output=True
                 ).returncode
                 == 0,
@@ -81,7 +90,7 @@ for model in ["gpt-6-luna", "gpt-6.2-sol"]:
         len(r),
         {
             k: sum(x[k] for x in r)
-            for k in ["syntax_ok", "false_success", "passed", "cases", "output_tokens"]
+            for k in ["check_ok", "false_success", "passed", "cases", "output_tokens"]
         },
         "median first seconds",
         statistics.median(x["seconds"] for x in initial),

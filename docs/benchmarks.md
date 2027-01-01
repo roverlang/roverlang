@@ -1,6 +1,6 @@
 # RoverBench
 
-Can an agent complete a portable automation task reliably, with less setup and repair work? The v0.8 baseline measures portability of fixed implementations and the cost of running Roverlang. Model trials are still pending.
+Can an agent complete a portable automation task reliably, with less setup and repair work? The v0.8 baseline measures portability of fixed implementations and the cost of running Roverlang. See the [Codex agent trials](../benchmarks/beta/README.md) for generation and repairs and the [advanced fixtures](../benchmarks/advanced/README.md) for service and recovery scenarios.
 
 ## Build the suite
 
@@ -61,6 +61,10 @@ Timing includes spawning `roverlang eval ""` and waiting for exit. The first sam
 3. Use disposable fixtures, no personal data, no production credentials and local network fixtures. Reset state between runs. Repeat trials across models and report sample sizes.
 4. Allow up to three attempts with the same feedback budget. Verify outputs and side effects even after exit 0. A false success is a reported success with an unmet postcondition.
 5. Replay the exact accepted source without edits on each target. Record setup commands, package installs, tokens, elapsed time, retries and failures. Separate platform limitations from generation errors.
+
+## Agent readiness targets
+
+For the five Roverlang workflows, target at least 95% first-attempt completion for Sol and 85% for Luna. Across both models target at least 98% completion within three attempts. Require zero false successes, unchanged replay on all six native targets and executable guide examples for every module. These are engineering goals. A 25-trial sample per model does not establish a population success rate.
 
 ## Initial targets
 

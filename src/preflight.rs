@@ -123,18 +123,22 @@ pub(crate) fn check(
     ops: &[Operation],
     globals: mlua::Table,
 ) -> Result<()> {
-    let normalized = source
-        .replace("\r\n", "\n")
-        .replace("\n\r", "\n")
-        .replace('\r', "\n");
-    let tokens = tokens(&normalized)?;
+    // A normal LF-only script can be inspected without copying the source.
+    let normalized;
+    let text = if source.contains('\r') {
+        normalized = source
+            .replace("\r\n", "\n")
+            .replace("\n\r", "\n")
+            .replace('\r', "\n");
+        &normalized
+    } else {
+        source
+    };
+    let tokens = tokens(text)?;
     let at = |i: usize| tokens.get(i).map_or("", |t| t.text);
     let mut bound = BTreeSet::new();
     for i in 0..tokens.len() {
-        if matches!(at(i), "local" | "for")
-            || (at(i) == "("
-                && (at(i.wrapping_sub(1)) == "function" || at(i.wrapping_sub(2)) == "function"))
-        {
+        if matches!(at(i), "local" | "for") {
             let mut j = i + 1;
             while identifier(at(j)) {
                 bound.insert(at(j));

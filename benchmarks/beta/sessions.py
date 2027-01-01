@@ -36,24 +36,24 @@ def generate(job):
         return
     prompt = "\n\n".join(
         [
-            (root / "prompt.md").read_text().replace("0.9.5", version),
+            (root / "prompt.md").read_text(encoding="utf-8").replace("0.9.5", version),
             guide,
             *(schemas[n] for n in domains[task]),
             schemas["json"],
-            (root / "briefs" / (task + ".md")).read_text(),
+            (root / "briefs" / (task + ".md")).read_text(encoding="utf-8"),
         ]
     )
     if attempt > 1:
         last = d / f"a{attempt - 1}"
         if not last.with_suffix(".lua").exists():
             return
-        report = json.loads(last.with_suffix(".json").read_text())
+        report = json.loads(last.with_suffix(".json").read_text(encoding="utf-8"))
         errors = [(x["case"], x["issues"]) for x in report["cases"] if not x["passed"]]
         if not errors:
             return
         prompt += (
             "\n\nPrevious submission:\n"
-            + last.with_suffix(".lua").read_text()
+            + last.with_suffix(".lua").read_text(encoding="utf-8")
             + "\nFailed cases and categories: "
             + json.dumps(errors)
             + ". Return the complete corrected Lua source only."
@@ -100,7 +100,13 @@ def generate(job):
         ]
         start = time.monotonic()
         result = subprocess.run(
-            args, cwd=work, input=prompt, text=True, capture_output=True, timeout=420
+            args,
+            cwd=work,
+            input=prompt,
+            text=True,
+            capture_output=True,
+            encoding="utf-8",
+            timeout=420,
         )
         elapsed = round(time.monotonic() - start, 2)
         events = [
@@ -119,10 +125,12 @@ def generate(job):
         items = {e["item"]["type"] for e in events if "item" in e}
         if items - {"agent_message", "reasoning"}:
             raise RuntimeError(str(items))
-        raw = output.read_text()
+        raw = output.read_text(encoding="utf-8")
     code = re.fullmatch(r"\s*```(?:lua)?\s*\n(.*?)\n```\s*", raw, re.S | re.I)
     metadata = dict(
         model=model,
+        rover=version,
+        diagnostics="--diagnostics" in sys.argv[3:],
         seconds=elapsed,
         items=sorted(items),
         usage=[e["usage"] for e in events if e.get("usage")],
@@ -130,7 +138,7 @@ def generate(job):
         answer=raw,
     )
     (d / f"model{attempt}.json").write_text(json.dumps(metadata, indent=2))
-    target.write_text((code.group(1) if code else raw).strip() + "\n")
+    target.write_bytes(((code.group(1) if code else raw).strip() + "\n").encode())
     print(target, elapsed, items, flush=True)
 
 

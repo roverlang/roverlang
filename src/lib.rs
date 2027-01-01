@@ -97,8 +97,19 @@ pub fn parse_json(text: &str) -> Result<serde_json::Value> {
     // Check decoded keys before Value collapses duplicate fields. Only
     // object frames need a set. Serde still validates the full grammar.
     let mut objects = Vec::<std::collections::BTreeSet<String>>::new();
+    // A compact array fits millions of elements in one transport frame.
+    // Charge values before serde allocates the tree. Keys are not value
+    // nodes, but cap the duplicate-key index even for malformed objects.
+    let mut nodes = 0;
+    let mut keys_seen = 0;
     let mut i = 0;
     while i < bytes.len() {
+        if matches!(
+            bytes[i],
+            b'{' | b'[' | b'-' | b'0'..=b'9' | b't' | b'f' | b'n'
+        ) {
+            nodes += 1;
+        }
         match bytes[i] {
             b'{' => {
                 if objects.len() >= 128 {
@@ -121,13 +132,19 @@ pub fn parse_json(text: &str) -> Result<serde_json::Value> {
                     i += 1;
                 }
                 i += 1;
-                if let Some(tail) = text.get(i..)
-                    && tail.trim_start().starts_with(':')
-                    && let Some(keys) = objects.last_mut()
-                    && let Ok(key) = serde_json::from_str::<String>(&text[start..i])
-                    && !keys.insert(key)
+                if text
+                    .get(i..)
+                    .is_some_and(|tail| tail.trim_start().starts_with(':'))
                 {
-                    return Err(Failure::new("INVALID_JSON", "Duplicate object key"));
+                    keys_seen += 1;
+                    if let Some(keys) = objects.last_mut()
+                        && let Ok(key) = serde_json::from_str::<String>(&text[start..i])
+                        && !keys.insert(key)
+                    {
+                        return Err(Failure::new("INVALID_JSON", "Duplicate object key"));
+                    }
+                } else {
+                    nodes += 1;
                 }
             }
             b'-' | b'0'..=b'9' => {
@@ -143,6 +160,9 @@ pub fn parse_json(text: &str) -> Result<serde_json::Value> {
                 }
             }
             _ => i += 1,
+        }
+        if nodes > limits::NODES || keys_seen > limits::NODES {
+            return Err(Failure::new("LIMIT_EXCEEDED", "JSON exceeds 200000 values"));
         }
     }
     serde_json::from_str(text).map_err(|_| Failure::new("INVALID_JSON", "Malformed JSON"))

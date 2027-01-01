@@ -25,3 +25,7 @@ The event stream covers completed registry calls. Parsing errors before dispatch
 Cancellation is cooperative. A pending call can lose the race with a completed operation. Reads, DNS, system calls and native parsers may block. A cancelled recursive deletion can leave part of the tree deleted. A remote server may already have applied a request. Inspect local state, query the remote outcome where possible and retry only when safe. Prefer staged replacements and database transactions for related changes.
 
 For untrusted input or strict quotas, run the entire executable under a separate OS identity with restricted filesystem and network access, external limits and a supervisor. Apply the same restrictions to descendants. This review covers the current runtime behavior. The [1.0 checklist](roadmap.md) still requires distribution review, broader target coverage and a private reporting channel.
+
+## Candidate checks
+
+Run `python3 scripts/resilience.py` against a release build for concurrent exclusive creation, oversized value trees, escaped duplicate keys and preflight resource limits. The scanner bounds the number of values before materializing trees. The byte limit still applies independently. The [MCP recovery test](../tests/mcp.rs) sends an over-budget message followed by a valid ping. The [advanced scenarios](../benchmarks/advanced/README.md) check rollback and remote failure handling. The interpreter and these checks provide no OS sandbox. Keep untrusted workflows isolated.

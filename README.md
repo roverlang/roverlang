@@ -8,7 +8,7 @@ See the [agent benchmark](benchmarks/beta/README.md) for generation and offline 
 
 ## Try the common runtime
 
-**Development build 0.12.0.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
+**Development build 0.13.0.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
 
 Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 and SQLite 3.55.0 are compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
 
@@ -127,7 +127,7 @@ export ROVER_EXE="$PWD/target/release/roverlang"
 "$ROVER_EXE" --allow-exec="$ROVER_EXE" process run "$ROVER_EXE" '{"args":["--version"],"stream":true}'
 ```
 
-Look for `roverlang 0.12.0` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
+Look for `roverlang 0.13.0` on the script's stdout and JSON progress events on stderr. When capturing output, drain both streams concurrently. Grant execution only to trusted programs. See the [process contract](docs/specification.md#process-execution) for limits and timeout behavior.
 
 ## Fetch JSON and download a file
 
@@ -202,7 +202,7 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
-| [Specification](docs/specification.md) | v0.9 commands, 53 operations, permissions and errors |
+| [Specification](docs/specification.md) | v0.13 commands, 53 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
 | [0.9.x verification](docs/verification-0.9.x.md) | Regression fixes, script inputs, cross-platform contracts and packaging |
 | [v0.9 acceptance record](docs/verification-0.9.md) | Resource limits, audit output, cancellation, dry runs and residual risks |

@@ -87,3 +87,19 @@ fn results_are_published_only_after_success() {
         assert!(response.get("result").is_none());
     }
 }
+
+#[test]
+fn shared_json_budget_counts_values_not_keys_or_quoted_tokens() {
+    // One array and 33,333 groups of six values, including an object and its child.
+    let group = r#"true,false,null,"[1,2]",{"key":-1.5e2},"#;
+    let prefix = format!("[{}", group.repeat(33333));
+    assert!(roverlang::parse_json(&format!("{prefix}0]")).is_ok());
+    let failure = roverlang::parse_json(&format!("{prefix}0,1]")).unwrap_err();
+    assert_eq!(failure.code, "LIMIT_EXCEEDED");
+    assert_eq!(
+        roverlang::parse_json(r#"{"x":true,"\u0078":false}"#)
+            .unwrap_err()
+            .code,
+        "INVALID_JSON"
+    );
+}

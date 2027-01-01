@@ -196,5 +196,17 @@ if __name__ == "__main__":
         ("deno", shutil.which("deno"), "deno.ts"),
     ]:
         report["runtimes"][name] = replay(name, exe, source)
+    # Preserve the measurements even when a host misses a target. Timing
+    # varies with runner contention, so report it separately from correctness.
+    metrics = report["rover"]
+    report["targets"] = {
+        "size": metrics["bytes"] < 15 * 1024**2,
+        "startup": metrics["median_ms"] < 20,
+        "idle": metrics["mcp_idle_rss"] is not None and metrics["mcp_idle_rss"] < 15 * 1024**2,
+    }
     print("ROVERBENCH " + json.dumps(report, separators=(",", ":"), sort_keys=True))
     assert report["runtimes"]["roverlang"]["passed"] == len(CASES)
+    assert report["targets"]["size"]
+    for key, passed in report["targets"].items():
+        if not passed:
+            print(f"::warning::Review RoverBench target {key}")
