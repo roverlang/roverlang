@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 struct Token<'a> {
     text: &'a str,
     line: usize,
+    pattern_hint: bool,
 }
 
 /// Keep source slices, not copies of literals. Consume long strings and long
@@ -79,7 +80,18 @@ fn tokens(source: &str) -> Result<Vec<Token<'_>>> {
                     Failure::new("LIMIT_EXCEEDED", "Too many tokens for preflight").in_op("check"),
                 );
             }
-            out.push(Token { text, line });
+            // Inspect the original spelling, never evaluate escapes or echo
+            // the pattern. A percent class is legal literal text in a regex.
+            let pattern_hint = text == "<literal>"
+                && start[..start.len() - rest.len()]
+                    .as_bytes()
+                    .windows(2)
+                    .any(|pair| pair[0] == b'%' && b"aAdDsSwWxXlLuUpPcCzZ".contains(&pair[1]));
+            out.push(Token {
+                text,
+                line,
+                pattern_hint,
+            });
         }
         let consumed = &start[..start.len() - rest.len()];
         line += consumed.bytes().filter(|&b| b == b'\n').count();
@@ -122,7 +134,7 @@ pub(crate) fn check(
     path: &str,
     ops: &[Operation],
     globals: mlua::Table,
-) -> Result<()> {
+) -> Result<Vec<serde_json::Value>> {
     // A normal LF-only script can be inspected without copying the source.
     let normalized;
     let text = if source.contains('\r') {
@@ -137,11 +149,13 @@ pub(crate) fn check(
     let tokens = tokens(text)?;
     let at = |i: usize| tokens.get(i).map_or("", |t| t.text);
     let mut bound = BTreeSet::new();
+    let mut declarations = BTreeSet::new();
     for i in 0..tokens.len() {
         if matches!(at(i), "local" | "for") {
             let mut j = i + 1;
             while identifier(at(j)) {
                 bound.insert(at(j));
+                declarations.insert(j);
                 if at(j + 1) != "," {
                     break;
                 }
@@ -152,6 +166,7 @@ pub(crate) fn check(
             let mut j = i + 1;
             if identifier(at(j)) {
                 bound.insert(at(j));
+                declarations.insert(j);
                 j += 1;
             }
             while matches!(at(j), "." | ":") {
@@ -163,6 +178,7 @@ pub(crate) fn check(
             j += 1;
             while identifier(at(j)) {
                 bound.insert(at(j));
+                declarations.insert(j);
                 if at(j + 1) != "," {
                     break;
                 }
@@ -174,7 +190,7 @@ pub(crate) fn check(
         }
     }
     if bound.contains("_ENV") {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let mut signatures = BTreeMap::new();
     let mut modules = BTreeSet::from(["rover"]);
@@ -188,7 +204,31 @@ pub(crate) fn check(
         ("rover.result", (1, 1)),
         ("json.array", (0, 0)),
     ]);
+    // Bound the diagnostic payload independently of the token budget. These
+    // are observations about bindings, never assumptions about their types.
+    let mut warnings = Vec::new();
     for (i, t) in tokens.iter().enumerate() {
+        if warnings.len() < 16 && declarations.contains(&i) && modules.contains(t.text) {
+            warnings.push(serde_json::json!({
+                "code":"MODULE_SHADOW", "line":t.line,
+                "suggestion":format!("Binding {} can hide the {} module. Rename the binding if you need that module here.", t.text,t.text)
+            }));
+        }
+        if warnings.len() < 16
+            && t.text == "regex"
+            && !bound.contains("regex")
+            && !matches!(at(i.wrapping_sub(1)), "." | ":")
+            && at(i + 1) == "."
+            && matches!(at(i + 2), "is_match" | "find_all" | "replace")
+            && at(i + 3) == "("
+            && tokens.get(i + 4).is_some_and(|lit| lit.pattern_hint)
+            && at(i + 5) == ","
+        {
+            warnings.push(serde_json::json!({
+                "code":"LUA_PATTERN_IN_REGEX", "line":tokens[i+4].line,
+                "suggestion":"Regex treats %d as literal text. Use [0-9] for ASCII digits or string.match for Lua patterns."
+            }));
+        }
         let root = t.text;
         if !identifier(root)
             || bound.contains(root)
@@ -300,5 +340,5 @@ pub(crate) fn check(
             ));
         }
     }
-    Ok(())
+    Ok(warnings)
 }
