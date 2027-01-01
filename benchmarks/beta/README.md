@@ -1,6 +1,6 @@
 # Agent benchmark
 
-Run `python3 benchmarks/beta/replay.py` after a release build. This runs the five controls and every accepted submission against disposable fixtures with an empty PATH. It verifies the source hashes in [baseline.csv](baseline.csv). Each task requires every case to pass in one script. A generic Lua failure can satisfy some refusal cases, so individual case totals are not the measure of completion.
+Run `python3 benchmarks/beta/replay.py` after a release build. This runs the five controls and every accepted submission against disposable fixtures with an empty PATH. It verifies the source hashes in [baseline.csv](baseline.csv) and [candidate.csv](candidate.csv). Each task requires every case to pass in one script. A generic Lua failure can satisfy some refusal cases, so individual case totals are not the measure of completion.
 
 ## Generate a separate cohort
 
@@ -27,3 +27,16 @@ Codex CLI 0.180.0, medium reasoning, macOS arm64, five trials per cell. Dispatch
 Task columns show first attempts. Three Luna release repairs succeeded. Recurring mistakes included rejecting port numbers, assuming rover.sqlite and treating filenames as digests. All 61 scripts compiled. There were zero false successes in 282 cases. The 92% combined completion rate misses the proposed 98% goal. Luna also misses its 85% first-try target. Sol clears 95% here. The sample is small and includes only Roverlang.
 
 For a separate feedback experiment, append `--diagnostics` to sessions.py in rounds 2 and 3. This adds sanitized runtime codes and locations plus preflight suggestions. Do not mix this condition into the original baseline.
+
+## Candidate on Roverlang 0.13.0
+
+New independent sessions used the updated guide on the same host with the same model identifiers and medium effort. The two repair rounds included sanitized diagnostics. The first-attempt table and [full attempt log](candidate.csv) include every eligible run.
+
+| Model | Dispatch | Triage | Reconcile | Release | Retention | First | Within three |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| gpt-6-luna | 4 | 2 | 5 | 4 | 5 | 20/25 | 25/25 |
+| gpt-6.2-sol | 5 | 5 | 5 | 5 | 5 | 25/25 | 25/25 |
+
+Four Luna failures recovered at attempt two and the final one at attempt three. All 56 scripts passed preflight. There were zero false successes in 260 cases. Sol met its first-attempt target and the aggregate completion goal was met. Luna finished at 80%, below 85%. Three scripts rejected a loopback port, one used the example port literally. Another staged a replay response and then threw an error. Revisit origin guidance and explain that rover.result does not terminate execution.
+
+Generation was stochastic. The guide and feedback both changed, so the improvement cannot be attributed to either change alone. The higher completion rate does not establish safety for unattended operations or extrapolate to the five advanced examples.
