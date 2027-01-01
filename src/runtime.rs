@@ -343,7 +343,10 @@ pub fn execute(
         })?;
     if !run {
         if let Ok(text) = std::str::from_utf8(&source) {
-            crate::preflight::check(text, name, &ops, lua.globals())?;
+            let warnings = crate::preflight::check(text, name, &ops, lua.globals())?;
+            if !warnings.is_empty() {
+                return Ok(Value::Array(warnings));
+            }
         }
         return Ok(Value::Null);
     }

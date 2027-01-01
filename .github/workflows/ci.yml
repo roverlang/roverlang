@@ -75,7 +75,7 @@ jobs:
         with:
           persist-credentials: false
           path: target/predecessor
-          ref: 2f19a5d89bb9c152fc163efcd4240243a2ce23a7
+          ref: dac34335ac5fdd28f7a9ca840659dc40787387d9
       - name: Build the predecessor before reusing its locked dependencies
         run: python3 scripts/predecessor.py
       - run: rustc -vV
@@ -122,25 +122,38 @@ jobs:
             target/rehearsal/*-test.sha256
             target/rehearsal/*-test.sig
             target/rehearsal/*-test.test.pub
+  # Keep the generation target independent of native compatibility. A missed
+  # score must block promotion without hiding results from the six runners.
+  reliability:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 benchmarks/beta/test_cohort.py
+      - run: python3 benchmarks/beta/cohort.py
   # A single stable required status avoids encoding matrix labels in branch rules.
   # Failure or cancellation of a dependency must not turn into a skipped success.
   required:
     name: Verify candidate
     if: always() && (github.event.repository.private == false || github.event_name == 'workflow_dispatch')
-    needs: [test, licenses, advisories]
+    needs: [test, licenses, advisories, reliability]
     runs-on: ubuntu-24.04
     permissions: {}
     timeout-minutes: 5
     steps:
-      - name: Require all six builds and both policy checks
+      - name: Require all six builds, both policy checks and the agent gate
         env:
           NATIVE: ${{ needs.test.result }}
           LICENSES: ${{ needs.licenses.result }}
+          RELIABILITY: ${{ needs.reliability.result }}
           ADVISORIES: ${{ needs.advisories.result }}
-        run: test "$NATIVE" = success && test "$LICENSES" = success && test "$ADVISORIES" = success
+        run: test "$NATIVE" = success && test "$LICENSES" = success && test "$ADVISORIES" = success && test "$RELIABILITY" = success
   rehearsal:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'roverlang/roverlang' && github.ref == 'refs/heads/main' && inputs.share_test_archives == true
-    needs: [test, licenses, advisories]
+    needs: [test, licenses, advisories, reliability]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

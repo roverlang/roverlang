@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc.4 · Agent reliability
+
+- Add compact signatures and advisory JSON diagnostics for module bindings and Lua pattern classes. Preserve all 53 v1 operation schemas.
+- Expand the [agent evaluation](benchmarks/beta/README.md) to ten workflows and verify every accepted submission by digest. See [RC4](docs/rc4.md) and the [cookbook](docs/cookbook.md).
+
 ## 1.0.0-rc.3 · Private evaluation
 
 - Evaluate automation across four scripting environments. Keep the frozen registry and grant model unchanged. See [RC3](docs/rc3.md).

@@ -103,3 +103,34 @@ fn shared_json_budget_counts_values_not_keys_or_quoted_tokens() {
         "INVALID_JSON"
     );
 }
+
+#[test]
+fn empty_list_results_keep_their_json_shape() {
+    // Successful execution alone cannot distinguish an empty object from
+    // an empty report. Preserve the list tag even when sorting zero items.
+    let tmp = tempfile::tempdir().unwrap();
+    std::fs::write(
+        tmp.path().join("report.lua"),
+        r#"
+        local candidates = json.array()
+        for _, name in ipairs(rover.input()) do
+            table.insert(candidates, name)
+        end
+        table.sort(candidates)
+        rover.result({candidates=candidates, metadata={}})
+        "#,
+    )
+    .unwrap();
+    for (input, expected) in [("[]", json!([])), (r#"["b","a"]"#, json!(["a", "b"]))] {
+        let out = Command::new(env!("CARGO_BIN_EXE_roverlang"))
+            .current_dir(tmp.path())
+            .args(["run", "report.lua", "--input-json", input])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert_eq!(
+            serde_json::from_slice::<Value>(&out.stdout).unwrap(),
+            json!({"success":true,"result":{"candidates":expected,"metadata":{}}})
+        );
+    }
+}

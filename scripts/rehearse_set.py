@@ -15,7 +15,7 @@ def rehearse(source, approval):
     version = tomllib.loads((release.notices.ROOT / "Cargo.toml").read_text())[
         "package"
     ]["version"]
-    if version not in ("1.0.0-rc.2", "1.0.0-rc.3"):
+    if version not in ("1.0.0-rc.2", "1.0.0-rc.3", "1.0.0-rc.4"):
         raise ValueError("Only private release rehearsals allowed")
     names = [
         n.replace("1.0.0", version).replace(".zip", "-test.zip") for n in release.NAMES

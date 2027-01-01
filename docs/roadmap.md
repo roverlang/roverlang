@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** 1.0.0-rc.3 pre-release evaluation. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
+**Current stage:** 1.0.0-rc.4 pre-release evaluation. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 
@@ -159,6 +159,10 @@ See [RC2 gates](rc2.md). Keep production credentials offline and unprovisioned.
 ## 1.0.0-rc.3 · Agent evaluation
 
 See [RC3](rc3.md). Require actual agent generations, replay, recovery and performance evidence.
+
+## 1.0.0-rc.4 · Agent reliability
+
+See [RC4](rc4.md) for the frozen v1 checks, compact discovery, advisory diagnostics, cookbook, 200 generation trials, native replay and performance gates. Record first attempts separately from repairs and count every false success.
 
 ## 1.0 · Stable release checklist
 

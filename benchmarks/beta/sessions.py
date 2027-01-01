@@ -11,6 +11,15 @@ domains = dict(
     release=["fs", "path", "hash"],
     retention=["time"],
 )
+rc4 = "--rc4" in sys.argv[3:]
+if rc4:
+    domains.update(
+        outages=["time"],
+        rollout=[],
+        duplicates=["hash", "fs.glob", "path.join"],
+        quotas=[],
+        latency=["csv", "fs.read"],
+    )
 exe = str(Path(sys.argv[2]).resolve(strict=True))
 
 
@@ -20,6 +29,11 @@ def describe(*args):
 
 version = describe("--version").split()[1]
 guide = describe("guide")
+if rc4:
+    if version != "1.0.0-rc.4":
+        raise ValueError("Expected RC4")
+    guide += "\nKeep built-in names free. Use relative_path in file loops and hash.sha256(path.join({root,relative_path})). To validate unsigned digits, use text:match('^%d+$') or regex.is_match('^[0-9]+$', text)."
+
 schemas = {
     name: describe("api", name, "--json")
     for name in ["json", *(n for group in domains.values() for n in group)]
@@ -66,7 +80,10 @@ def generate(job):
                 capture_output=True,
                 timeout=10,
             )
-            error = json.loads(check.stdout).get("error")
+            parsed = json.loads(check.stdout)
+            if rc4:
+                hints.extend(parsed.get("result", {}).get("warnings", []))
+            error = parsed.get("error")
             if error:
                 hints.append(
                     {k: error[k] for k in ("code", "line", "suggestion") if k in error}
@@ -121,10 +138,11 @@ def generate(job):
                 [e.get("message") for e in events if e.get("type") == "error"][-1:],
                 flush=True,
             )
-            raise RuntimeError("Generation failed")
+            return
         items = {e["item"]["type"] for e in events if "item" in e}
         if items - {"agent_message", "reasoning"}:
-            raise RuntimeError(str(items))
+            print("Excluded", job, items, flush=True)
+            return
         raw = output.read_text(encoding="utf-8")
     code = re.fullmatch(r"\s*```(?:lua)?\s*\n(.*?)\n```\s*", raw, re.S | re.I)
     metadata = dict(
@@ -144,7 +162,10 @@ def generate(job):
 
 assert sys.argv[1] in ("1", "2", "3")
 jobs = [
-    (m, t, i, int(sys.argv[1])) for i in range(1, 6) for t in domains for m in models
+    (m, t, i, int(sys.argv[1]))
+    for i in range(1, 11 if rc4 else 6)
+    for t in domains
+    for m in models
 ]
 # Run the diagnostic follow-up in its own empty directory. Keep these
 # first attempts out of the full cohort, even when the prompts overlap.
@@ -152,6 +173,10 @@ if "--follow-up" in sys.argv[3:]:
     if sys.argv[1] != "1":
         raise ValueError("Follow-up measures initial generations only")
     guide += "\n" + (root / "patterns.md").read_text(encoding="utf-8")
-    jobs = [job for job in jobs if job[0] == "gpt-6-luna" and job[1] in {"release", "reconcile"}]
-with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    jobs = [
+        job
+        for job in jobs
+        if job[0] == "gpt-6-luna" and job[1] in {"release", "reconcile"}
+    ]
+with concurrent.futures.ThreadPoolExecutor(6 if rc4 else 4) as pool:
     list(pool.map(generate, jobs))

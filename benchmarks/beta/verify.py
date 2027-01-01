@@ -3,6 +3,9 @@
 import csv, hashlib, json, statistics, subprocess, sys, re
 from pathlib import Path
 
+from cohort import TASKS, scores
+
+rc4 = "--rc4" in sys.argv[2:]
 rows = []
 for directory in sorted(Path("trials").glob("*/*")):
     model = directory.parent.name
@@ -26,16 +29,15 @@ for directory in sorted(Path("trials").glob("*/*")):
         )
         report = json.loads(source.with_suffix(".json").read_text(encoding="utf-8"))
         cases = report["cases"]
-        assert (
-            len(cases)
-            == {
-                "dispatch": 6,
-                "triage": 5,
-                "reconcile": 4,
-                "release": 4,
-                "retention": 4,
-            }[task]
-        )
+        assert len(cases) == TASKS[task]
+        assert len({x["case"] for x in cases}) == len(cases)
+        if rc4:
+            assert record["rover"] == "1.0.0-rc.4" and record["diagnostics"]
+            assert report["rover"] == "roverlang 1.0.0-rc.4"
+            assert all(
+                x["false_success"] == (x["exit"] == 0 and not x["passed"])
+                for x in cases
+            )
         assert all(
             x["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
             for x in cases
@@ -68,16 +70,18 @@ for directory in sorted(Path("trials").glob("*/*")):
             )
         )
     assert passed or attempt == 3
+if rc4:
+    print(scores([{k: str(v) for k, v in row.items()} for row in rows]))
 with open("attempts.csv", "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=rows[0].keys())
+    w = csv.DictWriter(f, fieldnames=rows[0].keys(), lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
 for model in ["gpt-6-luna", "gpt-6.2-sol"]:
     r = [x for x in rows if x["model"] == model]
     initial = [x for x in r if x["attempt"] == 1]
-    assert len(initial) == 25
-    for t in ["dispatch", "triage", "reconcile", "release", "retention"]:
-        assert len([x for x in initial if x["task"] == t]) == 5
+    assert len(initial) == (100 if rc4 else 25)
+    for t in list(TASKS)[: 10 if rc4 else 5]:
+        assert len([x for x in initial if x["task"] == t]) == (10 if rc4 else 5)
         print(
             model,
             t,

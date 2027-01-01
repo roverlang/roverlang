@@ -33,6 +33,7 @@ cargo deny --locked --exclude-dev check licenses sources
 python3 scripts/guide.py
 python3 scripts/resilience.py
 python3 benchmarks/beta/replay.py
+python3 benchmarks/beta/cohort.py
 python3 benchmarks/advanced/verify.py
 python3 benchmarks/comparison/replay.py
 ```

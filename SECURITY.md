@@ -10,7 +10,7 @@ The repository administrator owns triage and aims to acknowledge reports within 
 
 ## Supported versions
 
-The current release candidate is 1.0.0-rc.3. We investigate reports against the latest candidate. Earlier pre-releases have no long-term support commitment. There is no production signing identity yet.
+The current release candidate is 1.0.0-rc.4. We investigate reports against the latest candidate. Earlier pre-releases have no long-term support commitment. There is no production signing identity yet.
 
 ## Deployment boundaries
 

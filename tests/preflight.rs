@@ -82,3 +82,94 @@ fn shadowed_path_has_a_static_runtime_hint() {
     );
     assert_eq!(ok["result"], 7);
 }
+
+#[test]
+fn advisory_findings_preserve_valid_scripts_and_hide_literals() {
+    let source = "local a, path = 1, 2\r\nfor _, fs in ipairs({}) do end\nlocal function f(json) end\nregex.is_match(\n[[private%d]], '12')";
+    let reply = invoke("check", source);
+    assert_eq!(reply["result"]["valid"], true);
+    let warnings = reply["result"]["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 4);
+    for (index, item) in warnings[..3].iter().enumerate() {
+        assert_eq!(item["line"], index + 1);
+        assert_eq!(item["code"], "MODULE_SHADOW");
+    }
+    assert_eq!(warnings[3]["line"], 5);
+    assert_eq!(warnings[3]["code"], "LUA_PATTERN_IN_REGEX");
+    assert!(!reply.to_string().contains("private"));
+    let run = invoke("run", "local path = 1; rover.result(path)");
+    assert_eq!(run["result"], 1);
+}
+
+#[test]
+fn advisory_checks_are_bounded_and_do_not_mask_errors() {
+    let clean =
+        "-- local path\nlocal s = 'x%d'; regex.is_match('^[0-9]+$',s); regex.is_match(s,'x')";
+    assert_eq!(
+        invoke("check", clean)["result"],
+        serde_json::json!({"valid":true})
+    );
+    let many = "do local json end\n".repeat(32);
+    let reply = invoke("check", &many);
+    assert_eq!(reply["result"]["warnings"].as_array().unwrap().len(), 16);
+    let fatal = invoke("check", &(many + "fs.raed('x')"));
+    assert_eq!(fatal["error"]["code"], "UNKNOWN_OPERATION");
+    assert!(fatal.get("result").is_none());
+}
+
+#[test]
+fn audit_withholds_advisories_and_plain_check_stays_quiet() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("test.lua"), "local path = 1").unwrap();
+    let check = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_roverlang"))
+            .current_dir(dir.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let plain = check(&["check", "test.lua"]);
+    assert!(plain.status.success() && plain.stdout.is_empty() && plain.stderr.is_empty());
+    let audit = check(&["--audit", "check", "test.lua", "--json"]);
+    assert!(audit.status.success());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&audit.stdout).unwrap()["result"],
+        serde_json::json!({"valid":true})
+    );
+    assert!(!String::from_utf8_lossy(&audit.stderr).contains("MODULE_SHADOW"));
+}
+
+#[test]
+fn compact_discovery_tracks_the_filtered_registry() {
+    let api = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_roverlang"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let full = String::from_utf8(api(&["api"]).stdout).unwrap();
+    let compact = String::from_utf8(api(&["api", "--compact"]).stdout).unwrap();
+    let signatures: Vec<_> = full
+        .lines()
+        .filter_map(|line| {
+            if line.starts_with(' ') {
+                None
+            } else {
+                Some(line.split_once("  ").unwrap().0)
+            }
+        })
+        .collect();
+    assert_eq!(signatures, compact.lines().collect::<Vec<_>>());
+    assert_eq!(signatures.len(), 53);
+    assert_eq!(
+        api(&["--allow-op=fs.glob", "api", "fs", "--compact"]).stdout,
+        b"fs.glob(pattern, root?)\n"
+    );
+    for args in [
+        ["api", "missing", "--compact"],
+        ["api", "--json", "--compact"],
+        ["api", "--compact", "--json"],
+    ] {
+        assert!(!api(&args).status.success());
+    }
+}

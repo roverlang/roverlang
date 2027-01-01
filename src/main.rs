@@ -23,7 +23,7 @@ Usage: roverlang [grants] [--audit] [--dry-run] <command>
   --dry-run            Preview call only: fs.write, fs.copy, fs.move, json.write
   run <file> [--json | --input-json <value or ->] [-- args...]\n  arg[1] is the first argument. In JSON mode use rover.input() and rover.result(value).\n  check <file> [--json] | eval <source>
   mcp                  Serve MCP tools over stdio
-  guide | api [module|operation] [--json]
+  guide | api [module|operation] [--json|--compact]
   <module> <operation> [arguments...]
   call <module.operation> --json <object or ->
   --help | --version
@@ -40,7 +40,7 @@ fn usage() -> Failure {
 
 /// Human help and machine schemas come from the same immutable descriptors.
 /// A module is always a collection, even when it exposes only one operation.
-fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()> {
+fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool, compact: bool) -> Result<()> {
     let selected: Vec<_> = ops
         .iter()
         .filter(|op| filter.is_none_or(|f| op.name == f || op.name.split('.').next() == Some(f)))
@@ -56,23 +56,29 @@ fn inspect(ops: &[Operation], filter: Option<&str>, machine: bool) -> Result<()>
         }
     } else {
         for op in selected {
+            let args = op
+                .parameters
+                .iter()
+                .map(|name| {
+                    let required = op.input_schema["required"]
+                        .as_array()
+                        .is_some_and(|fields| fields.iter().any(|key| key == *name));
+                    if required {
+                        name.to_string()
+                    } else {
+                        format!("{name}?")
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
+            if compact {
+                line!("{}({})", op.name, args);
+                continue;
+            }
             line!(
                 "{}({})  {}  {:?}",
                 op.name,
-                op.parameters
-                    .iter()
-                    .map(|name| {
-                        let required = op.input_schema["required"]
-                            .as_array()
-                            .is_some_and(|fields| fields.iter().any(|key| key == *name));
-                        if required {
-                            name.to_string()
-                        } else {
-                            format!("{name}?")
-                        }
-                    })
-                    .collect::<Vec<_>>()
-                    .join(", "),
+                args,
                 op.description,
                 op.permissions
             );
@@ -152,6 +158,22 @@ fn read_script(path: &str) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
+// Keep the successful v1 shape for clean checks. Advisory messages are
+// additive, and audit mode suppresses source locations on both paths.
+fn check_script(ctx: Context, source: &str, audit: bool) -> Result<Value> {
+    let bytes = read_script(source).map_err(|_| {
+        Failure::new("SCRIPT_IO", "Cannot read script")
+            .at(source)
+            .in_op("check")
+    })?;
+    let warnings = runtime::execute(ctx, registry(), bytes, source, false, Default::default())?;
+    if warnings.is_array() && !audit {
+        Ok(json!({"valid":true,"warnings":warnings}))
+    } else {
+        Ok(json!({"valid":true}))
+    }
+}
+
 fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
     let mut ops = registry();
     if matches!(args.first().map(String::as_str), Some("guide" | "api")) {
@@ -166,38 +188,37 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
         [action, rest @ ..] if action == "run" => {
             workflow(ctx, rest)?;
         }
-        [action, source] if matches!(action.as_str(), "check" | "eval") => {
-            let (bytes, name) = if action == "eval" {
-                (source.as_bytes().to_vec(), "eval")
-            } else {
-                (
-                    read_script(source).map_err(|_| {
-                        Failure::new("SCRIPT_IO", "Cannot read script")
-                            .at(source)
-                            .in_op(action)
-                    })?,
-                    source.as_str(),
-                )
-            };
-            runtime::execute(ctx, ops, bytes, name, action != "check", Default::default())?;
+        [action, source] if action == "check" => {
+            check_script(ctx, source, true)?;
+        }
+        [action, source] if action == "eval" => {
+            runtime::execute(
+                ctx,
+                ops,
+                source.as_bytes().to_vec(),
+                "eval",
+                true,
+                Default::default(),
+            )?;
         }
         [action] if action == "guide" => {
             line!(
-                "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans. A ? marks an optional argument.\nLua uses json.null and json.array() for null and empty arrays."
+                "{HELP}\n\nGrants precede commands. Use call for JSON. Use api --compact for signatures and api NAME --json for a schema.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans. A ? marks an optional argument.\nLua uses json.null and json.array() for null and empty arrays."
             );
             line!(
-                "Modules are preloaded globals. Use sqlite.query directly, without require or a rover. prefix. Pass arguments positionally. Keep module names free. Use relative_path as a loop variable so path.join remains callable. HTTP returns one table. Use the exact origin from input, including its variable port. Do not hard-code an address. rover.result stages a value and execution continues. Use return to exit early. Empty query results are truthy, so test #rows. Failures raise Lua errors. Use pcall to handle them.\n{}",
+                "Modules are preloaded globals. Use sqlite.query directly, without require or a rover. prefix. Pass arguments positionally. Keep module names free. Use relative_path as a loop variable so path.join remains callable. For filenames use path.join({{\"input\", relative_path}}). Lua string.match uses %d for digits. regex.is_match uses [0-9] instead. HTTP returns one table. Use the exact origin from input, including its variable port. Do not hard-code an address. rover.result stages a value and execution continues. Use return to exit early. Empty query results are truthy, so test #rows. Failures raise Lua errors. Use pcall to handle them.\n{}",
                 include_str!("../examples/guide.lua")
             );
-            inspect(&ops, None, false)?;
+            inspect(&ops, None, false, false)?;
         }
         [action, rest @ ..] if action == "api" => {
             let json = rest.last().is_some_and(|s| s == "--json");
-            let filters = &rest[..rest.len() - usize::from(json)];
+            let compact = rest.last().is_some_and(|s| s == "--compact");
+            let filters = &rest[..rest.len() - usize::from(json || compact)];
             if filters.len() > 1 {
                 return Err(usage());
             }
-            inspect(&ops, filters.first().map(String::as_str), json)?;
+            inspect(&ops, filters.first().map(String::as_str), json, compact)?;
         }
         [module, method, rest @ ..] => {
             let name = format!("{module}.{method}");
@@ -273,9 +294,7 @@ fn main() -> ExitCode {
     let result = if machine {
         ctx.and_then(|ctx| match command {
             [action, rest @ ..] if action == "run" => workflow(ctx, rest),
-            [action, _, _] if action == "check" => {
-                dispatch(ctx, &command[..2]).map(|_| json!({"valid":true}))
-            }
+            [action, _, _] if action == "check" => check_script(ctx, &command[1], audit),
             [_, name, flag, input] if flag == "--json" => {
                 call(&ctx, &registry(), name, input, preview)
             }

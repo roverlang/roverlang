@@ -15,7 +15,18 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parent
-TASKS = ["reconcile", "release", "triage", "dispatch", "retention"]
+TASKS = [
+    "reconcile",
+    "release",
+    "triage",
+    "dispatch",
+    "retention",
+    "outages",
+    "rollout",
+    "duplicates",
+    "quotas",
+    "latency",
+]
 READ = ["--allow-read=input"]
 
 
@@ -300,6 +311,122 @@ def retention():
     case("last-copy", [rows[3]], dict(candidates=[], bytes=0))
     case("future", rows + [row("bad", "c", "2027-01-01T00:00:00Z", 1)], None)
     case("duplicate", rows + rows[:1], None)
+
+
+# Fixed independent expectations. Keep inputs, outputs and the case list out
+# of generation prompts. All new tasks have read-only filesystem authority.
+def outages():
+    def case(name, rows, expected=None):
+        data = [dict(service=s, start=a, stop=b) for s, a, b in rows]
+        (inputs / "windows.json").write_text(canonical(data), encoding="utf-8")
+        trial(name, {}, expected)
+
+    a, b, c, d, e = [f"1970-01-01T00:00:0{i}Z" for i in range(5)]
+    case(
+        "coalesce",
+        [("b", a, b), ("a", c, d), ("a", a, c), ("a", b, c), ("b", c, e), ("a", a, c)],
+        dict(
+            windows=[
+                dict(service="a", start=0, stop=3000),
+                dict(service="b", start=0, stop=1000),
+                dict(service="b", start=2000, stop=4000),
+            ],
+            total_ms=6000,
+        ),
+    )
+    case(
+        "offset",
+        [("Ω", "1970-01-01T01:00:00.250+01:00", b)],
+        dict(windows=[dict(service="Ω", start=250, stop=1000)], total_ms=750),
+    )
+    case("none", [], dict(windows=[], total_ms=0))
+    case("backwards", [("z", d, c)])
+    case("zero", [("z", a, a)])
+    case("bad-time", [("a", "bad", b)])
+
+
+def rollout():
+    def case(name, jobs, expected=None):
+        (inputs / "jobs.json").write_text(
+            canonical([dict(id=i, needs=needs) for i, needs in jobs]), encoding="utf-8"
+        )
+        trial(name, {}, expected)
+
+    case(
+        "fan-in",
+        [("done", ["b", "c"]), ("b", ["a"]), ("c", ["a", "z"]), ("z", []), ("a", [])],
+        dict(waves=[["a", "z"], ["b", "c"], ["done"]]),
+    )
+    case("none", [], dict(waves=[]))
+    case("cycle", [("free", []), ("a", ["b"]), ("b", ["a"])])
+    case("unknown", [("a", ["q"])])
+    case("duplicate", [("a", []), ("a", [])])
+    case("repeat-edge", [("a", []), ("b", ["a", "a"])])
+
+
+def duplicates():
+    folder = inputs / "uploads"
+    folder.mkdir()
+    trial("none", dict(max_files=0), dict(groups=[], redundant=0))
+    (folder / "nested").mkdir()
+    for name in (".zero", "z", "nested/空"):
+        (folder / name).write_bytes(b"")
+    for name in ("b 2", "nested/c"):
+        (folder / name).write_bytes(bytes(range(256)))
+    (folder / "solo").write_bytes(b"unique")
+    trial(
+        "mixed",
+        dict(max_files=6),
+        dict(groups=[[".zero", "nested/空", "z"], ["b 2", "nested/c"]], redundant=3),
+    )
+    trial("over", dict(max_files=5), None)
+    trial("limit", dict(max_files=101), None)
+    trial("fraction", dict(max_files=7.5), None)
+
+
+def quotas():
+    def case(name, limits, rows, expected=None):
+        for file, key, items in [("quotas", "limit", limits), ("usage", "bytes", rows)]:
+            (inputs / (file + ".json")).write_text(
+                canonical([{"team": n, key: v} for n, v in items]), encoding="utf-8"
+            )
+        trial(name, {}, expected)
+
+    case(
+        "aggregate",
+        [("z", 3), ("B", 2), ("a", 5), ("x", 1)],
+        [("a", 5), ("B", 4), ("x", 8), ("z", 5), ("a", 0)],
+        dict(
+            over=[
+                dict(team="x", excess=7),
+                dict(team="B", excess=2),
+                dict(team="z", excess=2),
+            ],
+            total_bytes=22,
+        ),
+    )
+    case("sum", [("a", 10)], [("a", 6), ("a", 4)], dict(over=[], total_bytes=10))
+    case("none", [], [], dict(over=[], total_bytes=0))
+    case("unknown", [], [("ghost", 1)])
+    case("duplicate", [("a", 0), ("a", 1)], [])
+    case("fraction", [("a", 1)], [("a", 0.5)])
+
+
+def latency():
+    def case(name, body, expected=None, budget=10, header="service,ms"):
+        (inputs / "timings.csv").write_bytes((header + "\r\n" + body).encode())
+        trial(name, dict(budget_ms=budget), expected)
+
+    case(
+        "rank",
+        "z,2\n" * 18 + "z,11\nz,120\n" + '"a,b",0022\n雪,10\n',
+        dict(slow=[dict(service="a,b", p95=22), dict(service="z", p95=11)], samples=22),
+    )
+    case("none", "", dict(slow=[], samples=0))
+    case("fraction", "a,2.1\n")
+    case("negative", "a,-1\n")
+    case("budget", "a,2\n", budget=1000001)
+    case("columns", "1,a\n", header="ms,service")
 
 
 if __name__ == "__main__":
