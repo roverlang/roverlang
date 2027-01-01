@@ -146,5 +146,12 @@ assert sys.argv[1] in ("1", "2", "3")
 jobs = [
     (m, t, i, int(sys.argv[1])) for i in range(1, 6) for t in domains for m in models
 ]
+# Run the diagnostic follow-up in its own empty directory. Keep these
+# first attempts out of the full cohort, even when the prompts overlap.
+if "--follow-up" in sys.argv[3:]:
+    if sys.argv[1] != "1":
+        raise ValueError("Follow-up measures initial generations only")
+    guide += "\n" + (root / "patterns.md").read_text(encoding="utf-8")
+    jobs = [job for job in jobs if job[0] == "gpt-6-luna" and job[1] in {"release", "reconcile"}]
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     list(pool.map(generate, jobs))

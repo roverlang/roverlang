@@ -36,6 +36,11 @@ controls = sorted((root / "solutions").glob("*.lua"))
 assert len(controls) == 5
 accepted = submissions(root / "accepted", root / "baseline.csv")
 accepted += submissions(root / "candidate", root / "candidate.csv")
+# Keep each generation cohort identifiable even when two models emit
+# identical source. Verify every digest before running its Lua file.
+accepted += submissions(root / "rc3", root / "rc3.csv")
+if len(sys.argv)==2:
+    exe=Path(sys.argv[1]).resolve(strict=True)
 scripts = controls + accepted
 def replay(source):
     task = source.stem.split("-")[0]
