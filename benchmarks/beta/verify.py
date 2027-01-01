@@ -71,7 +71,7 @@ for directory in sorted(Path("trials").glob("*/*")):
         )
     assert passed or attempt == 3
 if rc4:
-    print(scores(rows))
+    print(scores([{k: str(v) for k, v in row.items()} for row in rows]))
 with open("attempts.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=rows[0].keys(), lineterminator="\n")
     w.writeheader()

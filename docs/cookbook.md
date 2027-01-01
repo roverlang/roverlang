@@ -68,3 +68,9 @@ rover.result({candidates=candidates, metadata={}})
 ```
 
 With input `[]`, require `result.candidates` to equal `[]` and `result.metadata` to equal `{}`. With `["b","a"]`, require `["a","b"]`. The [workflow test](../tests/workflow.rs) checks both envelopes. Keep an empty-case fixture even if preflight succeeds.
+
+## Keep input channels and Lua return values distinct
+
+- If the task names `input/jobs.json`, use `json.read("input/jobs.json")` with a read grant. `rover.input()` returns the caller's separate workflow parameters. An empty parameter object can silently yield zero iterations in `ipairs`. Test with a nonempty file and no parameters.
+- Count completed IDs explicitly. The Lua length operator measures a sequence, so `#completed` cannot count string keys like `completed["build"]`. The [deployment planner](../benchmarks/beta/solutions/rollout.lua) checks whether the pending map has any key with `next`.
+- Lua can expand all return values of the last expression in a call. `string.gsub` returns the new string and the number of replacements. Assign the string to a local first or use `table.insert(files, (name:gsub(" ", "_")))` to pass one value.
