@@ -15,6 +15,7 @@ import sys
 import tempfile
 import zipfile
 
+import notices
 import workflows
 import standalone
 import guide
@@ -67,37 +68,20 @@ def inventory(archive):
         Path(p["manifest_path"]).parent for p in packages if p["name"] == "mlua"
     )
     records = []
+    reviewed = json.loads(notices.REVIEW.read_text(encoding="utf-8"))
     for package in packages:
         name, version = package["name"], package["version"]
         key = (name, "v" + version)
         if key not in expected:
             continue
         expected.remove(key)
-        folder = Path(package["manifest_path"]).parent
-        # Both bindings come from the mlua repository. Include its license
-        # also for the low-level crate whose tarball omits the root file.
-        if name == "mlua-sys":
-            folder = mlua
-        texts = sorted(
-            f
-            for f in folder.iterdir()
-            if f.is_file()
-            and any(
-                word in f.name.upper()
-                for word in ("LICENCE", "LICENSE", "COPYING", "NOTICE")
-            )
-        )
-        if not texts:
-            raise RuntimeError(f"Check license sources for {name} {version}")
-        for f in texts:
-            archive.write(f, f"notices/{name}-{version}/{f.name}")
-        if name == "lua-src":
-            (header,) = folder.glob("lua-5.5.*/lua.h")
-            archive.write(header, "notices/lua/lua.h")
+        notices.include(archive, package, mlua, reviewed)
         records.append(
             {k: package[k] for k in ("name", "version", "license", "repository")}
         )
-    assert not expected, expected
+    if expected:
+        raise ValueError(f"Missing dependency metadata {expected}")
+    notices.rust_library(archive)
     archive.writestr("inventory.json", json.dumps(records, indent=2))
     print("Dependency inventory", target, len(records))
 
@@ -173,6 +157,7 @@ def rehearse(work):
     fresh = work / "fresh"
     with zipfile.ZipFile(artifact) as z:
         assert z.testzip() is None
+        notices.verify(z)
         z.extractall(fresh)
     installed = fresh / NAME
     installed.chmod(0o755)

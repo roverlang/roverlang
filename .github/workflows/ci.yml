@@ -19,6 +19,16 @@ jobs:
       - run: rustup default stable
       - run: cargo install cargo-audit --version 0.23.0 --locked
       - run: cargo audit --deny warnings
+  licenses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: rustup default stable
+      - run: cargo install cargo-deny --version 0.22.3 --locked
+      - run: cargo deny --locked --exclude-dev check licenses sources
   test:
     strategy:
       fail-fast: false
@@ -42,7 +52,7 @@ jobs:
       - if: matrix.os == 'windows-11-arm'
         run: rustup set default-host aarch64-pc-windows-msvc
       - run: rustup default stable
-      - run: rustup component add rustfmt clippy
+      - run: rustup component add rustfmt clippy rust-docs
       - run: rustc -vV
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
