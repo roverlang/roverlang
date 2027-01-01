@@ -60,3 +60,25 @@ fn ignores_literals_bindings_and_dynamic_results() {
     );
     assert_eq!(reply["result"]["valid"], true, "{reply}");
 }
+
+#[test]
+fn shadowed_path_has_a_static_runtime_hint() {
+    // Preflight respects local bindings. Only the VM knows that this call
+    // resolved to nil, and valid user tables with a join method still work.
+    let response = invoke(
+        "run",
+        r#"for _, path in ipairs({"private-marker"}) do
+        path.join({path})
+    end"#,
+    );
+    let error = &response["error"];
+    assert_eq!(error["code"], "LUA_RUNTIME");
+    assert_eq!(error["line"], 2);
+    let hint = error["suggestion"].as_str().unwrap();
+    assert!(hint.contains("relative_path") && !hint.contains("private-marker"));
+    let ok = invoke(
+        "run",
+        "local path = {join=function() return 7 end}; rover.result(path.join())",
+    );
+    assert_eq!(ok["result"], 7);
+}

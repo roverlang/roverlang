@@ -186,7 +186,7 @@ fn dispatch(ctx: Context, args: &[String]) -> Result<()> {
                 "{HELP}\n\nGrants precede commands. Use call for JSON. Read a schema with api NAME --json.\nExample: roverlang --allow-read=. call fs.read --json '{{\"path\":\"notes.txt\"}}'\nText arguments are literal. Use JSON for arrays, objects and booleans. A ? marks an optional argument.\nLua uses json.null and json.array() for null and empty arrays."
             );
             line!(
-                "Modules are preloaded globals. Use sqlite.query directly, without require or a rover. prefix. Pass arguments positionally. HTTP returns one table. Use the exact origin from input, including its variable port. Do not hard-code an address. rover.result stages a value and execution continues. Use return to exit early. Empty query results are truthy, so test #rows. Failures raise Lua errors. Use pcall to handle them.\n{}",
+                "Modules are preloaded globals. Use sqlite.query directly, without require or a rover. prefix. Pass arguments positionally. Keep module names free. Use relative_path as a loop variable so path.join remains callable. HTTP returns one table. Use the exact origin from input, including its variable port. Do not hard-code an address. rover.result stages a value and execution continues. Use return to exit early. Empty query results are truthy, so test #rows. Failures raise Lua errors. Use pcall to handle them.\n{}",
                 include_str!("../examples/guide.lua")
             );
             inspect(&ops, None, false)?;

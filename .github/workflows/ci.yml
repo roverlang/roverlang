@@ -93,6 +93,7 @@ jobs:
       - name: Verify workflow controls and replay accepted agent scripts
         run: python3 benchmarks/beta/replay.py
       - run: python3 benchmarks/advanced/verify.py
+      - run: python3 benchmarks/comparison/replay.py
       # The private key is ephemeral and outside the checkout. Select only
       # the package, its manifest, detached signature and test public key.
       - name: Retain private candidate for review

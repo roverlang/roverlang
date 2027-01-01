@@ -305,12 +305,20 @@ pub fn execute(
         if budget.spent.get() || Instant::now() >= end || matches!(e, mlua::Error::MemoryError(_)) {
             limit()
         } else {
-            diagnostic(
-                "LUA_RUNTIME",
-                e.to_string(),
-                "Inspect this call and its input. Run roverlang check before retrying.",
-            )
-            .in_op("run")
+            let message = e.to_string();
+            // The VM identifies the field, but cannot tell us which local
+            // hid a module. Offer a conditional hint without copying script
+            // text, file names or other user data into the repair suggestion.
+            let hint = if message
+                .lines()
+                .next()
+                .is_some_and(|line| line.ends_with("attempt to call a nil value (field 'join')"))
+            {
+                "For path.join, check whether a local or loop variable named path hides the module. Rename it to relative_path."
+            } else {
+                "Inspect this call and its input. Run roverlang check before retrying."
+            };
+            diagnostic("LUA_RUNTIME", message, hint).in_op("run")
         }
     };
     let libs = StdLib::TABLE | StdLib::STRING | StdLib::MATH | StdLib::UTF8 | StdLib::COROUTINE;
