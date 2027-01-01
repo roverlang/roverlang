@@ -6,6 +6,8 @@ import zipfile
 
 import notices
 import sbom
+import rehearse_set
+from pathlib import Path
 
 
 class Overlay:
@@ -34,6 +36,11 @@ class NoticeTests(unittest.TestCase):
         with zipfile.ZipFile(
             max(packages, key=lambda p: p.stat().st_mtime_ns)
         ) as archive:
+            path = Path(archive.filename)
+            version = path.name.split("-")[1] + "-" + path.name.split("-")[2]
+            rehearse_set.exercise(
+                path.parent, path.with_suffix(".sha256"), [path.name], version
+            )
             notices.verify(archive)
             sbom.verify(archive)
             with self.assertRaises(ValueError):

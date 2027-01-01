@@ -20,6 +20,11 @@ def rehearse(source, approval):
     names = [
         n.replace("1.0.0", version).replace(".zip", "-test.zip") for n in release.NAMES
     ]
+    exercise(source, approval, names, version)
+
+
+def exercise(source, approval, names, version):
+    """Also used for one native test package while the matrix is running."""
     with tempfile.TemporaryDirectory() as work:
         folder = Path(work)
         for name in names:
@@ -60,7 +65,8 @@ def rehearse(source, approval):
         release.validate(entries, False, version)
         print(
             version,
-            "six ZIPs passed preparation, stable refusal, test signing and verification",
+            len(names),
+            "ZIPs passed preparation, stable refusal, test signing and verification",
         )
 
 

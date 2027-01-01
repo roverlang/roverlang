@@ -107,3 +107,28 @@ jobs:
             target/rehearsal/*-test.sha256
             target/rehearsal/*-test.sig
             target/rehearsal/*-test.test.pub
+  rehearsal:
+    if: github.event.repository.private && github.event_name != 'pull_request'
+    needs: [test, licenses, advisories]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: roverlang-rc-*
+          path: packages
+          merge-multiple: true
+      # This exercises the wire format only. A workflow-derived digest list
+      # cannot substitute for authenticated approval by a release reviewer.
+      - name: Verify the six test manifests and rehearse a common disposable key
+        run: |
+          cd packages
+          for archive in *-test.zip; do
+            python3 ../scripts/verify_package.py "$archive" --key "${archive%.zip}.test.pub"
+          done
+          LC_ALL=C cat *-test.sha256 > ../SUMS
+          cd ..
+          python3 scripts/rehearse_set.py packages SUMS
