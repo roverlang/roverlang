@@ -20,12 +20,15 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER=/usr/bin/cc
 ```
 
-Run `cargo audit --deny warnings` with cargo-audit 0.23.0 and a freshly fetched advisory database. Run the additional release gates after building the release executable. OpenSSL is required on the verification host for temporary rehearsal signatures.
+Run `cargo audit --deny warnings` with cargo-audit 0.23.0 and a freshly fetched advisory database. Run the additional release gates after building the release executable. Install rust-docs for compiler attribution, cargo-deny 0.22.3 for license and source checks and OpenSSL for disposable signature tests. Never enroll a production key as a test.
 
 ```sh
 python3 scripts/regressions.py target/release/roverlang
 python3 scripts/contract.py
 python3 scripts/rehearse.py
+python3 scripts/test_notices.py
+python3 scripts/test_release_set.py
+cargo deny --locked --exclude-dev check licenses sources
 python3 scripts/guide.py
 python3 scripts/resilience.py
 python3 benchmarks/beta/replay.py

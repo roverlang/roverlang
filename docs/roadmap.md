@@ -150,7 +150,7 @@ Permissions and diagnostics evolve with each module. Hardening reviews the whole
 
 ## 1.0.0-rc.1 · Private qualification
 
-See [RC1 notes](rc1.md) and [security review](security-review.md). Require the locked-dependency audit, six native jobs, packaged interface checks, tamper rejection and offline rollback before evaluating promotion. Production signing and distribution are separate decisions.
+See [RC1 notes](rc1.md) and [security review](security-review.md). Require the locked-dependency audit, six native jobs, packaged interface checks, tamper rejection and offline rollback before evaluating promotion. See the [independent review handoff](independent-review.md), [notice inventory](third-party-review.md) and [publisher custody procedure](signing.md). Independent approval and production enrollment remain open.
 
 ## 1.0 · Stable release checklist
 

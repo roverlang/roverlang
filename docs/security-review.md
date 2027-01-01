@@ -22,5 +22,5 @@ The [RustSec database](https://rustsec.org/) check covers known Rust package adv
 
 - Confirm an independently reachable private reporting contact, triage ownership and response policy. Private collaborators currently use the owner contact established during access provisioning.
 - Verify minimum OS and system-library versions on the intended support floor. Current hosted runner coverage does not determine the minimum.
-- Review nested vendored notices, production signing custody, distribution scope and the independent public-key channel. Do not publish the rehearsal packages.
+- Recheck the [reviewed notices](third-party-review.md) on the final builds. Obtain the [independent assessment](independent-review.md), activate [publisher custody](signing.md) and confirm distribution scope and the independent public-key channel. Do not publish the rehearsal packages.
 - Recheck the latest dependency data and review any material changes after qualification. Repeat native testing if executable code, package inputs or grants change.

@@ -71,6 +71,11 @@ jobs:
       - run: python3 scripts/resilience.py
       - name: Rehearse signed package and offline workflows
         run: python3 scripts/rehearse.py
+      - run: python3 scripts/test_notices.py
+      - run: python3 scripts/test_release_set.py
+      - name: Compile the offline signer without enrolling a key
+        if: runner.os == 'macOS'
+        run: swiftc -typecheck scripts/publisher.swift
       - name: Replay RoverBench fixtures and capture measurements
         run: python3 scripts/roverbench.py
       - name: Verify workflow controls and replay accepted agent scripts

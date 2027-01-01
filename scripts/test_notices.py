@@ -1,0 +1,51 @@
+"""Prove the packager fails closed when an archive loses reviewed attribution."""
+
+import json
+import unittest
+import zipfile
+
+import notices
+
+
+class Overlay:
+    """Replace one ZIP entry in memory without modifying a retained candidate."""
+
+    def __init__(self, source, path, replacement):
+        self.filename = source.filename
+        self.source = source
+        self.path = path
+        self.replacement = replacement
+
+    def read(self, name):
+        if name != self.path:
+            return self.source.read(name)
+        if self.replacement is None:
+            raise KeyError(name)
+        return self.replacement
+
+
+class NoticeTests(unittest.TestCase):
+    def test_integrity(self):
+        packages = list(
+            (notices.ROOT / "target/rehearsal").glob("roverlang-*-test.zip")
+        )
+        self.assertTrue(packages, "Run scripts/rehearse.py first")
+        with zipfile.ZipFile(
+            max(packages, key=lambda p: p.stat().st_mtime_ns)
+        ) as archive:
+            notices.verify(archive)
+            path = next(n for n in archive.namelist() if n.endswith("/fiat/LICENSE"))
+            with self.assertRaises(ValueError):
+                notices.verify(Overlay(archive, path, b"changed"))
+            with self.assertRaises(KeyError):
+                notices.verify(Overlay(archive, path, None))
+            inventory = json.loads(archive.read("inventory.json"))
+            for entries in [inventory[1:], inventory + inventory[:1]]:
+                with self.assertRaises(ValueError):
+                    notices.verify(
+                        Overlay(archive, "inventory.json", json.dumps(entries))
+                    )
+
+
+if __name__ == "__main__":
+    unittest.main()
