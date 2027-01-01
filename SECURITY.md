@@ -2,9 +2,15 @@
 
 ## Reporting privately
 
-For this private candidate, contact the repository administrator (GitHub @urban233) directly through the private channel used to arrange access. If you have no direct contact, ask the person who invited you to arrange a confidential introduction. Send only the version, platform, impact and a minimal example using synthetic data. Omit credentials, production URLs, database contents and raw audit logs. Do not put sensitive details into repository issues, discussions or public channels.
+For the public repository, use GitHub’s [Report a vulnerability](https://github.com/roverlang/roverlang/security/advisories/new) form when enabled. The report goes to maintainers privately. During private evaluation, contact the repository administrator (GitHub @urban233) through the channel used to arrange access. If the form is unavailable, ask the person who invited you for a confidential introduction.
 
-The repository administrator owns private triage. Target an acknowledgement within two business days. For suspected signing compromise or exposure of sensitive data, suspend distribution immediately and escalate privately to the owner. Reproduce with synthetic inputs, coordinate a fix, test the affected targets, and tell the reporter the disposition before closing. Confirm a dedicated externally reachable reporting channel and on-call coverage before external distribution. The current review covers the 1.0.0-rc.3 candidate. Pre-release builds have no long-term support commitment.
+Do not disclose details in issues, pull requests, discussions or public logs. Include the version and platform, impact and a minimal example with synthetic data. Omit credentials, production URLs, database contents and raw audit logs.
+
+The repository administrator owns triage and aims to acknowledge reports within two business days. We will assess the impact, reproduce with synthetic data, coordinate remediation and disclosure with the reporter, and verify affected targets. Suspected signing compromise or exposure of sensitive data calls for an immediate distribution hold.
+
+## Supported versions
+
+The current release candidate is 1.0.0-rc.3. We investigate reports against the latest candidate. Earlier pre-releases have no long-term support commitment. There is no production signing identity yet.
 
 ## Deployment boundaries
 
@@ -14,4 +20,4 @@ The repository administrator owns private triage. Target an acknowledgement with
 - An approved child runs with the operating system user's authority. Never grant a shell, interpreter or general command runner to a client that should have narrower rights.
 - Use audit mode when logs or error transcripts leave the job boundary. Keep successful output private. Audit events do not prove that a remote side effect was committed. Reconcile state before retrying.
 
-Read [the operating guide](docs/hardening.md) and [release notes](docs/rc1.md) for limitations and verification. Use only builds acquired through a trusted channel. Rehearsal signatures have no publisher identity.
+Read [the operating guide](docs/hardening.md) and [release notes](docs/rc3.md) for limitations and verification. Use only builds acquired through a trusted channel. Rehearsal signatures have no publisher identity.

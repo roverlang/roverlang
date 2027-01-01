@@ -1,6 +1,6 @@
 # Roverlang 1.0.0-rc.3 specification
 
-**Candidate v1 contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives, SQLite and MCP over stdio. Compatibility is still provisional. The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
+**Candidate v1 contract.** This describes the common runtime, filesystem operations, process automation, HTTP, data processing, archives, SQLite and MCP over stdio. See the [frozen v1 compatibility policy](compatibility.md). The executable is `roverlang` (`roverlang.exe` on Windows). Scripts use standard Lua 5.5 syntax with a curated set of libraries.
 
 ## Invocation
 

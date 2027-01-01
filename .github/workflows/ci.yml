@@ -4,12 +4,23 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      share_test_archives:
+        description: "Retain test ZIPs for one day and verify the set (publicly downloadable in public repos)"
+        type: boolean
+        default: false
+
+# Each fork PR gets its own run. Cancel superseded commits on that PR only.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   advisories:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -20,6 +31,7 @@ jobs:
       - run: cargo install cargo-audit --version 0.23.0 --locked
       - run: cargo audit --deny warnings
   licenses:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -30,6 +42,7 @@ jobs:
       - run: cargo install cargo-deny --version 0.22.3 --locked
       - run: cargo deny --locked --exclude-dev check licenses sources
   test:
+    if: github.event.repository.private == false || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +92,7 @@ jobs:
         run: python3 scripts/hardening.py
       - run: python3 scripts/regressions.py target/release/roverlang
       - run: python3 scripts/contract.py
+      - run: python3 scripts/launch_smoke.py
       - run: python3 scripts/guide.py
       - run: python3 scripts/resilience.py
       - name: Rehearse signed package and offline workflows
@@ -96,20 +110,36 @@ jobs:
       - run: python3 benchmarks/comparison/replay.py
       # The private key is ephemeral and outside the checkout. Select only
       # the package, its manifest, detached signature and test public key.
-      - name: Retain private candidate for review
-        if: github.event.repository.private && github.event_name != 'pull_request'
+      - name: Retain explicitly requested test packages
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'roverlang/roverlang' && github.ref == 'refs/heads/main' && inputs.share_test_archives == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: roverlang-rc-${{ matrix.os }}-${{ matrix.arch }}
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error
           path: |
             target/rehearsal/*-test.zip
             target/rehearsal/*-test.sha256
             target/rehearsal/*-test.sig
             target/rehearsal/*-test.test.pub
+  # A single stable required status avoids encoding matrix labels in branch rules.
+  # Failure or cancellation of a dependency must not turn into a skipped success.
+  required:
+    name: Verify candidate
+    if: always() && (github.event.repository.private == false || github.event_name == 'workflow_dispatch')
+    needs: [test, licenses, advisories]
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Require all six builds and both policy checks
+        env:
+          NATIVE: ${{ needs.test.result }}
+          LICENSES: ${{ needs.licenses.result }}
+          ADVISORIES: ${{ needs.advisories.result }}
+        run: test "$NATIVE" = success && test "$LICENSES" = success && test "$ADVISORIES" = success
   rehearsal:
-    if: github.event.repository.private && github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'roverlang/roverlang' && github.ref == 'refs/heads/main' && inputs.share_test_archives == true
     needs: [test, licenses, advisories]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

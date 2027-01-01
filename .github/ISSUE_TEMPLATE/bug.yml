@@ -1,0 +1,27 @@
+name: Bug report
+description: Report a reproducible problem with the runtime or documentation.
+body:
+  - type: markdown
+    attributes:
+      value: "For security concerns, use the [security policy](https://github.com/roverlang/roverlang/security/policy). Never include secrets or private data."
+  - type: input
+    id: platform
+    attributes:
+      label: Roverlang version, OS and CPU architecture
+      placeholder: "1.0.0-rc.3, Ubuntu 24.04, ARM64"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include a small script and the exact command, grants and synthetic inputs.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Expected and observed behavior
+      description: Include the exit status and any redacted diagnostic code.
+    validations:
+      required: true

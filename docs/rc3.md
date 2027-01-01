@@ -1,6 +1,6 @@
-# 1.0.0-rc.3 · Private agent evaluation
+# 1.0.0-rc.3 · Agent evaluation
 
-Keep the [RC2 release gates](rc2.md) and frozen operation contract. Rehearse upgrades from RC2. The [comparison](../benchmarks/comparison/README.md) measures complete workflow generation alongside Python, Bash and PowerShell. Use [advanced fixtures](../benchmarks/advanced/README.md) for multi-module write, service, backup and rollback scenarios. These are separate from fresh generations.
+Keep the [RC2 release gates](rc2.md) and frozen operation contract. Rehearse upgrades from RC2. The [comparison](https://github.com/roverlang/roverlang/tree/main/benchmarks/comparison) measures complete workflow generation alongside Python, Bash and PowerShell. Use [advanced fixtures](../benchmarks/advanced/README.md) for multi-module write, service, backup and rollback scenarios. These are separate from fresh generations.
 
 ## Notes for agents
 

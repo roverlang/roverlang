@@ -147,6 +147,7 @@ def rehearse(work):
                 "examples",
                 "docs",
                 "README.md",
+                "CONTRIBUTING.md",
                 "LICENSE",
                 "Cargo.lock",
                 "SECURITY.md",

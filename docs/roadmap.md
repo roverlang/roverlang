@@ -1,6 +1,6 @@
 # Roadmap to 1.0
 
-**Current stage:** 1.0.0-rc.1 private qualification. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
+**Current stage:** 1.0.0-rc.3 pre-release evaluation. No release has been published. Work proceeds in order of verified behavior. The [specification](specification.md) describes the candidate contract. Check off work only when its tests and documentation are in the repository.
 
 ## Milestone 0 · Foundation
 

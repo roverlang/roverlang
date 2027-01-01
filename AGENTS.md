@@ -25,6 +25,7 @@ Run `cargo audit --deny warnings` with cargo-audit 0.23.0 and a freshly fetched 
 ```sh
 python3 scripts/regressions.py target/release/roverlang
 python3 scripts/contract.py
+python3 scripts/launch_smoke.py
 python3 scripts/rehearse.py
 python3 scripts/test_notices.py
 python3 scripts/test_release_set.py
@@ -33,6 +34,7 @@ python3 scripts/guide.py
 python3 scripts/resilience.py
 python3 benchmarks/beta/replay.py
 python3 benchmarks/advanced/verify.py
+python3 benchmarks/comparison/replay.py
 ```
 
 To exercise upgrades, pass the previous executable as an argument to `scripts/rehearse.py`. Only use `scripts/contract.py --update` for an intentionally reviewed baseline change.

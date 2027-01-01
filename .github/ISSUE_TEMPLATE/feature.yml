@@ -1,0 +1,15 @@
+name: Workflow proposal
+description: Describe an automation task Roverlang could support better.
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: Workflow and expected result
+      description: Use synthetic examples only. How far can you get with existing operations?
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Permissions and portability
+      description: Which files, network origins or processes are involved? Which platforms matter?

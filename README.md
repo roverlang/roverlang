@@ -2,17 +2,15 @@
 
 **Write once. Roam anywhere.**
 
-Roverlang is a cross-platform automation runtime for humans and AI agents. The goal is to ship one executable per platform with a built-in toolkit. Write a Lua script for a workflow, run a single command from a terminal, or let an agent call the same operation with structured data.
+Roverlang is a single executable for automating files, HTTP requests, archives, processes and SQLite databases. Write a Lua workflow, call an operation from your shell or let an AI agent discover the same 53 operations over JSON or MCP. The Rust executable includes Lua 5.5 and SQLite 3.55.0. Running a workflow requires no package installation.
 
-See the [agent benchmark](benchmarks/beta/README.md) for generation and offline replay. Run the [advanced examples](benchmarks/advanced/README.md) to verify issue maintenance, synchronization, backups, log reports and deployment rollback.
+**Pre-release · 1.0.0-rc.3** — Build from source for evaluation. Final Windows verification and publisher signing are pending. CI archives use disposable keys and are unsuitable for production. See the [release notes](docs/rc3.md) and [platform support](docs/compatibility.md#candidate-targets).
 
-See [RC3 notes](docs/rc3.md) and [private reporting guidance](SECURITY.md). For agent jobs, restrict the catalog with repeatable `--allow-op=NAME` flags in addition to the required resource grants.
+[Quick start](#quick-start) · [Agent workflows](#run-a-reusable-workflow) · [MCP](#connect-an-mcp-client) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-## Try the common runtime
+## Quick start
 
-**Private release candidate 1.0.0-rc.3.** Lua, direct commands, JSON calls and MCP clients share all 53 operations in the Rust registry. Use trusted scripts only. Script budgets limit common runaway workloads. Native code and child processes still run with OS privileges. Read the [trust boundaries](docs/hardening.md) before granting access.
-
-Build with stable Rust, Cargo and a native C toolchain. Have CMake available for native TLS builds. Cargo fetches dependencies on the first build. Lua 5.5 and SQLite 3.55.0 are compiled into the executable. From the repository root, try the following commands in a POSIX shell. On Windows run `target/release/roverlang.exe` with the corresponding arguments.
+Build from a checkout using Rust 1.100.1, Cargo, a native C toolchain and CMake. The first build downloads dependencies. Run these commands from the repository root in a POSIX shell. On Windows use `target/release/roverlang.exe`.
 
 ```sh
 cargo build --locked --release
@@ -22,7 +20,15 @@ target/release/roverlang guide
 target/release/roverlang api fs.read --json
 ```
 
-Use `check FILE --json` for preflight diagnostics, including line numbers and repair hints. The check is silent on success in text mode. The [guide example](examples/guide.lua) exercises every module with disposable fixtures via `python3 scripts/guide.py`. The script prints `Hello from Roverlang!`. See [local verification](AGENTS.md) for a macOS linker troubleshooting note.
+The hello script prints `Hello from Roverlang!`. To see an agent call with minimal authority, grant one operation and read access to the examples directory.
+
+```sh
+target/release/roverlang --allow-op=fs.read --allow-read=examples call fs.read --json '{"path":"examples/hello.lua"}'
+```
+
+**Run trusted scripts only.** An operation filter limits the catalog. Resource grants control access. A child process runs with the operating system user's authority. See [trust boundaries](docs/hardening.md) before granting access.
+
+Use `check FILE --json` for preflight diagnostics, including line numbers and repair hints. The check is silent on success in text mode. The [guide example](examples/guide.lua) exercises every module with disposable fixtures via `python3 scripts/guide.py`. See [local verification](AGENTS.md) for a macOS linker troubleshooting note.
 
 ## One file, three interfaces
 
@@ -204,7 +210,7 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |
-| [Specification](docs/specification.md) | RC1 commands, 53 operations, permissions and errors |
+| [Specification](docs/specification.md) | RC3 commands, 53 operations, permissions and errors |
 | [Roadmap](docs/roadmap.md) | Work sequence and acceptance criteria through 1.0 |
 | [0.10–0.13 verification](docs/verification-0.10-0.13.md) | Model trials, advanced workflows, resilience and six-platform measurements |
 | [0.9.x verification](docs/verification-0.9.x.md) | Regression fixes, script inputs, cross-platform contracts and packaging |
@@ -218,7 +224,11 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 | [v0.2 acceptance record](docs/verification-0.2.md) | Filesystem fixtures and portability checks |
 | [v0.1 acceptance record](docs/verification-0.1.md) | Evidence for each milestone requirement and platform measurements |
 | [RoverBench](docs/benchmarks.md) | How to measure agent performance and portability |
-| [Contributor guide](AGENTS.md) | Development commands and review checklist |
+| [Advanced workflows](benchmarks/advanced/README.md) | REST synchronization, backup, reporting and rollback |
+| [Agent trials](benchmarks/beta/README.md) | Generation, repairs and offline replay |
+| [Language comparison](benchmarks/comparison/README.md) | Paired trials with Python, Bash and PowerShell |
+| [Contributing](CONTRIBUTING.md) | Issue reports, changes and local checks |
+| [Verification](AGENTS.md) | Complete maintainer checklist |
 
 ## License
 
