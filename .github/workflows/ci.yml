@@ -111,7 +111,7 @@ jobs:
       # The private key is ephemeral and outside the checkout. Select only
       # the package, its manifest, detached signature and test public key.
       - name: Retain explicitly requested test packages
-        if: github.event_name == 'workflow_dispatch' && github.repository == 'roverlang/roverlang' && github.ref == 'refs/heads/main' && inputs.share_test_archives == true
+        if: github.event_name == 'workflow_dispatch' && github.repository == 'urban233/roverlang' && github.ref == 'refs/heads/main' && inputs.share_test_archives == true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: roverlang-rc-${{ matrix.os }}-${{ matrix.arch }}
@@ -139,7 +139,7 @@ jobs:
           ADVISORIES: ${{ needs.advisories.result }}
         run: test "$NATIVE" = success && test "$LICENSES" = success && test "$ADVISORIES" = success
   rehearsal:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'roverlang/roverlang' && github.ref == 'refs/heads/main' && inputs.share_test_archives == true
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'urban233/roverlang' && github.ref == 'refs/heads/main' && inputs.share_test_archives == true
     needs: [test, licenses, advisories]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

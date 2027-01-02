@@ -21,7 +21,7 @@ Use repository settings with an administrator. The commands below show the inten
 
 ```sh
 # Apply only after confirming the public repository and reviewing live settings.
-repo=roverlang/roverlang
+repo=urban233/roverlang
 test "$(gh api "repos/$repo" --jq .visibility)" = public || exit 1
 gh api --method PUT "repos/$repo/private-vulnerability-reporting"
 gh api --method PUT "repos/$repo/actions/permissions/fork-pr-contributor-approval" -f approval_policy=all_external_contributors

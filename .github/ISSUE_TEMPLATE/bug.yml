@@ -3,7 +3,7 @@ description: Report a reproducible problem with the runtime or documentation.
 body:
   - type: markdown
     attributes:
-      value: "For security concerns, use the [security policy](https://github.com/roverlang/roverlang/security/policy). Never include secrets or private data."
+      value: "For security concerns, use the [security policy](https://github.com/urban233/roverlang/security/policy). Never include secrets or private data."
   - type: input
     id: platform
     attributes:
