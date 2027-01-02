@@ -1,10 +1,18 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/logo/roverlang-logo-dark.svg">
+  <img src="assets/logo/roverlang-logo.svg" alt="Roverlang" width="320">
+</picture>
+
 # Roverlang
 
 **Write once. Roam anywhere.**
 
+> [!WARNING]
+> **Alpha, highly experimental and not actively developed.** Roverlang is paused. It has had no independent security review, there are no published or signed binaries, and interfaces may change or break without notice. Do not rely on it for real work. See [IDEAS.md](IDEAS.md) for why it is paused and what a restart could look like.
+
 Roverlang is a single executable for automating files, HTTP requests, archives, processes and SQLite databases. Write a Lua workflow, call an operation from your shell or let an AI agent discover the same 53 operations over JSON or MCP. The Rust executable includes Lua 5.5 and SQLite 3.55.0. Running a workflow requires no package installation.
 
-**Pre-release · 1.0.0-rc.3** — Build from source for evaluation. Final Windows verification and publisher signing are pending. CI archives use disposable keys and are unsuitable for production. See the [release notes](docs/rc3.md) and [platform support](docs/compatibility.md#candidate-targets).
+**Status · alpha.** The version string `1.0.0-rc.3` and the "release candidate" wording in the documents below record where work stopped. They do not mean a stable release is near. Build from source to experiment. CI archives use disposable keys and are unsuitable for production. See the [last release notes](docs/rc3.md), [platform support](docs/compatibility.md#candidate-targets) and the [known problems](IDEAS.md#known-problems-at-the-pause).
 
 [Quick start](#quick-start) · [Agent workflows](#run-a-reusable-workflow) · [MCP](#connect-an-mcp-client) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
@@ -207,6 +215,7 @@ The second command returns one record with `id` and `done` both equal to `1`. Ea
 
 | Document | What to use it for |
 | --- | --- |
+| [Ideas](IDEAS.md) | Why the project is paused, known problems and directions for a restart |
 | [Vision](docs/vision.md) | Who benefits, design principles and scope |
 | [Architecture](docs/architecture.md) | Operation registry, execution flow and module boundaries |
 | [Initial decisions](docs/decisions/0001-foundation.md) | Why Rust, Lua and one executable per target |

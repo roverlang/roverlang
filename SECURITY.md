@@ -2,7 +2,7 @@
 
 ## Reporting privately
 
-For the public repository, use GitHub’s [Report a vulnerability](https://github.com/roverlang/roverlang/security/advisories/new) form when enabled. The report goes to maintainers privately. During private evaluation, contact the repository administrator (GitHub @urban233) through the channel used to arrange access. If the form is unavailable, ask the person who invited you for a confidential introduction.
+For the public repository, use GitHub’s [Report a vulnerability](https://github.com/urban233/roverlang/security/advisories/new) form when enabled. The report goes to maintainers privately. During private evaluation, contact the repository administrator (GitHub @urban233) through the channel used to arrange access. If the form is unavailable, ask the person who invited you for a confidential introduction.
 
 Do not disclose details in issues, pull requests, discussions or public logs. Include the version and platform, impact and a minimal example with synthetic data. Omit credentials, production URLs, database contents and raw audit logs.
 

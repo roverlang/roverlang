@@ -3,7 +3,7 @@ name = "roverlang"
 version = "1.0.0-rc.3"
 edition = "2024"
 license = "BSD-3-Clause"
-repository = "https://github.com/roverlang/roverlang"
+repository = "https://github.com/urban233/roverlang"
 description = "Portable automation for humans and AI agents with embedded Lua"
 publish = false
 
